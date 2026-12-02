@@ -13,6 +13,7 @@ import { aItemGa4, trackVerProducto } from "@/lib/analytics";
 import { toRawPrice } from "@/lib/utils";
 import TrustBadges from "@/components/TrustBadges";
 import { OFERTA_ENVIO } from "@/lib/schema-oferta";
+import { tituloPagina, descripcionPagina } from "@/lib/seo";
 import AccventSyndicatedContent from "@/components/product/AccventSyndicatedContent";
 
 const WHATSAPP_NUMBER = "573504609431";
@@ -191,12 +192,12 @@ export default function ProductDetailPage() {
   return (
     <>
       <Helmet>
-        <title>{product.metaTitle || `${product.name} | Netpower IT`}</title>
-        <meta name="description" content={product.metaDesc || product.shortDesc} />
+        <title>{tituloPagina(product.metaTitle || `${product.name} | Netpower IT`)}</title>
+        <meta name="description" content={descripcionPagina(product.metaDesc || product.shortDesc)} />
         <link rel="canonical" href={`https://netpowerit.co/producto/${product.slug}`} />
         <meta property="og:type" content="product" />
         <meta property="og:title" content={product.name} />
-        <meta property="og:description" content={product.metaDesc || product.shortDesc} />
+        <meta property="og:description" content={descripcionPagina(product.metaDesc || product.shortDesc)} />
         <meta property="og:url" content={`https://netpowerit.co/producto/${product.slug}`} />
         {product.images?.[0] && <meta property="og:image" content={product.images[0]} />}
         <script type="application/ld+json">{JSON.stringify({

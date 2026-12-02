@@ -75,6 +75,42 @@ const clamp = (s, n) => {
   return t.length <= n ? t : t.slice(0, n - 1).replace(/\s+\S*$/, "") + "…";
 };
 
+// ─── límites de title y meta description ─────────────────────────────────────
+// Espejo de tituloPagina/descripcionPagina de src/lib/seo.ts (este script corre
+// en Node sin compilar TypeScript). Si cambias una regla, cambia las dos.
+const MAX_TITULO = 60;
+const MIN_TITULO = 25;
+const MAX_DESCRIPCION = 155;
+const CONECTORES = new Set([
+  "de", "del", "la", "las", "el", "los", "un", "una", "y", "o", "u", "para",
+  "por", "con", "sin", "en", "al", "a", "-", "|", "–", "—", "+", "/",
+]);
+const SUFIJO_MARCA = /\s*[|–—-]\s*net\s?power(\s+it)?(\s+colombia)?(\s+sas)?\s*$/i;
+
+function recortarTitulo(t, max) {
+  const palabras = t.slice(0, max + 1).split(" ");
+  if (palabras.length > 1) palabras.pop(); // la ultima puede estar partida
+  while (palabras.length > 1 && CONECTORES.has(palabras[palabras.length - 1].toLowerCase())) palabras.pop();
+  const corto = palabras.join(" ").replace(/[\s,;:.\-–—|/+]+$/, "");
+  return corto.length > 0 && corto.length <= max ? corto : t.slice(0, max).trim();
+}
+
+/** Title entre 25 y 60: suelta el sufijo de marca si no cabe; agrega la marca si es corto. */
+function tituloPagina(valor) {
+  let t = String(valor ?? "").replace(/\s+/g, " ").trim();
+  if (t.length > MAX_TITULO) t = t.replace(SUFIJO_MARCA, "").trim();
+  if (t.length > MAX_TITULO) t = recortarTitulo(t, MAX_TITULO);
+  if (t.length < MIN_TITULO) t = `${t.replace(SUFIJO_MARCA, "").trim()} en Colombia | Netpower IT`;
+  return t;
+}
+
+/** Meta description de máximo 155 caracteres, cortada en palabra completa. */
+function descripcionPagina(valor, max = MAX_DESCRIPCION) {
+  const t = stripTags(valor);
+  if (t.length <= max) return t;
+  return t.slice(0, max - 1).replace(/\s+\S*$/, "").replace(/[\s,;:\-–—|/+]+$/, "") + "…";
+}
+
 /** JSON-LD embebido: `<` y `&` escapados para no cerrar el <script>. */
 const jsonLd = (obj) =>
   `<script type="application/ld+json">${JSON.stringify(obj)
@@ -85,8 +121,8 @@ const jsonLd = (obj) =>
 
 function applyHead(html, { title, description, canonical, ogType, ogImage, schemas }) {
   let out = html;
-  const t = esc(title);
-  const d = esc(description);
+  const t = esc(tituloPagina(title));
+  const d = esc(descripcionPagina(description));
   const url = esc(canonical);
   const img = esc(ogImage || OG_IMAGE_DEFAULT);
 
@@ -539,7 +575,7 @@ const STATIC_ROUTES = [
     route: "/",
     title: "Netpower IT – UPS, Servidores y Soluciones TIC en Colombia",
     description:
-      "Compra UPS, baterías, servidores HPE, infraestructura de red y energía solar con garantía oficial. Envío a toda Colombia y pago seguro con Wompi, PSE y tarjetas.",
+      "Compra UPS, baterías, servidores HPE, redes y energía solar con garantía oficial. Envío a toda Colombia y pago seguro con Wompi, PSE y tarjetas.",
     h1: "Explora nuestra tienda online de tecnología",
   },
   {
@@ -572,7 +608,7 @@ const STATIC_ROUTES = [
   },
   {
     route: "/blog",
-    title: "Blog — Netpower IT",
+    title: "Blog de UPS, servidores y energía TIC | Netpower IT",
     description:
       "Guías, comparativas y tendencias en infraestructura TI, UPS, servidores y energía empresarial.",
     h1: "Blog",
@@ -586,7 +622,7 @@ const STATIC_ROUTES = [
   },
   {
     route: "/politica-datos",
-    title: "Política de Tratamiento de Datos Personales | Netpower IT SAS",
+    title: "Política de Tratamiento de Datos Personales | Netpower IT",
     description:
       "Política de Tratamiento de Datos Personales de Netpower IT SAS conforme a la Ley 1581 de 2012 y el Decreto 1377 de 2013.",
     h1: "Política de tratamiento de datos personales",

@@ -18,7 +18,7 @@ Netpower IT distribuye equipos y soluciones tecnológicas a empresas en Colombia
 ## Categorías
 
 - [Baterías para UPS](/categoria/baterias-ups)
-- [UPS y Accesorios](/categoria/ups-accesorios)
+- [UPS](/categoria/ups)
 - [Infraestructura TIC](/categoria/infraestructura-tic)
 - [Energía Solar](/categoria/energia-solar)
 - [Servidores](/categoria/servidores)

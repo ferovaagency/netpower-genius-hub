@@ -4,7 +4,7 @@ export default function PoliticaDatosPage() {
   return (
     <>
       <Helmet>
-        <title>Política de Tratamiento de Datos Personales | Netpower IT SAS</title>
+        <title>Política de Tratamiento de Datos Personales | Netpower IT</title>
         <meta
           name="description"
           content="Política de Tratamiento de Datos Personales de Netpower IT SAS conforme a la Ley 1581 de 2012 y el Decreto 1377 de 2013."

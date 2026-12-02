@@ -7,6 +7,7 @@ import { brands } from "@/data/store-data";
 import { fetchAllProducts, puntajeVitrina } from "@/hooks/useProducts";
 import type { Product } from "@/types/store";
 import NotFound from "./NotFound";
+import { tituloPagina } from "@/lib/seo";
 import bannerForzaAtlasSecundario from "@/assets/banner-forza-atlas-secundario.jpg";
 
 const norm = (v?: string | null) => (v ?? "").trim().toLocaleLowerCase("es");
@@ -104,7 +105,7 @@ export default function BrandPage() {
   if (!marca) return <NotFound />;
 
   const url = `https://netpowerit.co/marcas/${marca.slug}`;
-  const title = `${marca.name} en Colombia — Distribuidor autorizado | Netpower IT`;
+  const title = tituloPagina(`${marca.name} en Colombia — Distribuidor autorizado | Netpower IT`);
   const description = `Catálogo ${marca.name} con precio en pesos, disponibilidad real y garantía en Colombia. Asesoría para elegir la capacidad correcta.`;
 
   return (

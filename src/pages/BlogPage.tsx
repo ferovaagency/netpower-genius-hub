@@ -25,7 +25,7 @@ export default function BlogPage() {
   return (
     <>
       <Helmet>
-        <title>Blog — Netpower IT</title>
+        <title>Blog de UPS, servidores y energía TIC | Netpower IT</title>
         <meta name="description" content="Guías, comparativas y tendencias en infraestructura TI, UPS, servidores y energía empresarial." />
         <link rel="canonical" href="https://netpowerit.co/blog" />
         <meta property="og:title" content="Blog Netpower IT — Infraestructura TI empresarial" />

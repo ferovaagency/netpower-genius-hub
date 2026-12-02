@@ -176,7 +176,7 @@ export default function HomePage() {
     <>
       <SeoHead
         title="Netpower IT – UPS, Servidores y Soluciones TIC en Colombia"
-        description="Compra UPS, baterías, servidores HPE, infraestructura de red y energía solar con garantía oficial. Envío a toda Colombia y pago seguro con Wompi, PSE y tarjetas."
+        description="Compra UPS, baterías, servidores HPE, redes y energía solar con garantía oficial. Envío a toda Colombia y pago seguro con Wompi, PSE y tarjetas."
         canonicalUrl="https://netpowerit.co"
       />
 

@@ -5,6 +5,7 @@ import { MessageCircle, FileText } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { sanitizeHtml } from "@/lib/sanitize";
 import { extraerFaq, conIndice, minutosDeLectura } from "@/lib/blog";
+import { tituloPagina, descripcionPagina } from "@/lib/seo";
 
 // Formato de articulo tomado de ferova.com.co (src/components/blog/blog-pages.tsx):
 // el articulo es una landing. El texto trae el contenido y las preguntas
@@ -94,7 +95,7 @@ export default function BlogPostPage() {
   );
 
   const url = `https://netpowerit.co/blog/${blog.slug}`;
-  const desc = blog.meta_description || blog.resumen_intro;
+  const desc = descripcionPagina(blog.meta_description || blog.resumen_intro);
   const img = blog.imagen_portada || "https://netpowerit.co/og-image.jpg";
   const minutos = minutosDeLectura(`${blog.frase_inicial} ${blog.resumen_intro} ${cuerpo.html}`);
 
@@ -119,7 +120,7 @@ export default function BlogPostPage() {
   return (
     <>
       <Helmet>
-        <title>{blog.meta_title || blog.h1}</title>
+        <title>{tituloPagina(blog.meta_title || blog.h1)}</title>
         <meta name="description" content={desc} />
         <meta property="og:title" content={blog.meta_title || blog.h1} />
         <meta property="og:description" content={desc} />
