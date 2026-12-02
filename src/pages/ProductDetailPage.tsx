@@ -14,15 +14,17 @@ import { toRawPrice } from "@/lib/utils";
 import TrustBadges from "@/components/TrustBadges";
 import { OFERTA_ENVIO } from "@/lib/schema-oferta";
 import { tituloPagina, descripcionPagina } from "@/lib/seo";
+import QuoteFieldsForm from "@/components/store/QuoteFieldsForm";
+import { buildQuoteUrl, EMPTY_QUOTE_FIELDS, type QuoteFields } from "@/lib/quoteMessage";
 import AccventSyndicatedContent from "@/components/product/AccventSyndicatedContent";
 
-const WHATSAPP_NUMBER = "573504609431";
 
 export default function ProductDetailPage() {
   const { slug } = useParams();
   const { addItem } = useCart();
   const { openChat } = useChat();
   const [qty, setQty] = useState(1);
+  const [quoteFields, setQuoteFields] = useState<QuoteFields>(EMPTY_QUOTE_FIELDS);
   const [activeTab, setActiveTab] = useState<"desc" | "specs" | "warranty" | "shipping">("desc");
   const [product, setProduct] = useState<Product | null>(null);
   const [related, setRelated] = useState<Product[]>([]);
@@ -164,7 +166,7 @@ export default function ProductDetailPage() {
     { key: "shipping", label: "Envío" },
   ] as const;
 
-  const waMessage = encodeURIComponent(`Hola Netpower IT, consulto disponibilidad y precio: ${product.name} (${product.sku})`);
+  const waUrl = buildQuoteUrl(product, quoteFields);
 
   // Precio 0 = bajo cotizacion. Igual que en el prerender, no se declara Offer:
   // price 0 se lee como producto gratis y Merchant lo rechaza.
@@ -303,8 +305,10 @@ export default function ProductDetailPage() {
                   Precio a consultar — Cotiza con nuestros expertos
                 </div>
 
+                <QuoteFieldsForm value={quoteFields} onChange={setQuoteFields} />
+
                 <a
-                  href={`https://wa.me/${WHATSAPP_NUMBER}?text=${waMessage}`}
+                  href={waUrl}
                   data-wa-origen="ficha_principal"
                   target="_blank"
                   rel="noopener noreferrer"
@@ -335,8 +339,10 @@ export default function ProductDetailPage() {
                   Consulte disponibilidad y precio
                 </div>
 
+                <QuoteFieldsForm value={quoteFields} onChange={setQuoteFields} />
+
                 <a
-                  href={`https://wa.me/573504609431?text=${encodeURIComponent(`Hola, quisiera cotizar: ${product.name} (SKU: ${product.sku || "N/A"})`)}`}
+                  href={waUrl}
                   data-wa-origen="ficha_sin_precio"
                   target="_blank"
                   rel="noopener noreferrer"
@@ -396,7 +402,7 @@ export default function ProductDetailPage() {
                     <FileText className="w-4 h-4" /> Solicitar cotización
                   </button>
                   <a
-                    href={`https://wa.me/${WHATSAPP_NUMBER}?text=${waMessage}`}
+                    href={waUrl}
                     data-wa-origen="ficha_secundario"
                     target="_blank"
                     rel="noopener noreferrer"
@@ -532,7 +538,7 @@ export default function ProductDetailPage() {
                 <FileText className="w-4 h-4" /> ¿Otra duda? Cotiza y pregunta
               </button>
               <a
-                href={`https://wa.me/${WHATSAPP_NUMBER}?text=${waMessage}`}
+                href={waUrl}
                 data-wa-origen="ficha_faq"
                 target="_blank"
                 rel="noopener noreferrer"

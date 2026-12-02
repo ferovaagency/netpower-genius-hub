@@ -4,8 +4,7 @@ import { MessageCircle, ShoppingCart } from "lucide-react";
 import { Product } from "@/types/store";
 import { formatCOP, getDiscountPercentage, categories } from "@/data/store-data";
 import { useCart } from "@/contexts/CartContext";
-
-const WHATSAPP_NUMBER = "573504609431";
+import { buildQuoteUrl } from "@/lib/quoteMessage";
 
 export default function ProductCard({ product }: { product: Product }) {
   const { addItem } = useCart();
@@ -31,7 +30,7 @@ export default function ProductCard({ product }: { product: Product }) {
     product.price === 0;
   const showQuote = isServer || needsQuote;
 
-  const waMessage = encodeURIComponent(`Hola Netpower IT, quisiera cotizar: ${product.name} (SKU: ${product.sku || "N/A"})`);
+  const waUrl = buildQuoteUrl(product);
 
   return (
     <article className="group flex h-full flex-col overflow-hidden rounded-xl border border-border bg-card transition-[border-color,box-shadow,transform] duration-200 hover:-translate-y-0.5 hover:border-primary/30 hover:shadow-card-hover">
@@ -110,7 +109,7 @@ export default function ProductCard({ product }: { product: Product }) {
 
         {showQuote ? (
           <a
-            href={`https://wa.me/${WHATSAPP_NUMBER}?text=${waMessage}`}
+            href={waUrl}
             data-wa-origen="tarjeta_producto"
             target="_blank"
             rel="noopener noreferrer"
