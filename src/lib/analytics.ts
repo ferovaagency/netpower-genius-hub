@@ -10,7 +10,7 @@
 
 const TRANSPORT: "gtag" | "gtm" = "gtag";
 
-export type LeadSource = "neti_chat" | "contact_form";
+export type LeadSource = "neti_chat" | "contact_form" | "quote_form_short";
 export type Currency = "COP" | "USD";
 
 /** Item de ecommerce de GA4. Solo datos de catalogo, nunca del comprador. */

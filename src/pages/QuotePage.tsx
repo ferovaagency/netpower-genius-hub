@@ -1,6 +1,7 @@
 import { Helmet } from "react-helmet-async";
 import { ArrowRight, MessageCircle } from "lucide-react";
 import { useChat } from "@/contexts/ChatContext";
+import QuickQuoteForm from "@/components/QuickQuoteForm";
 import quoteBanner from "@/assets/quote-banner.jpg";
 
 const types = [
@@ -34,6 +35,10 @@ export default function QuotePage() {
           <p className="text-[hsl(0,0%,100%)/0.7] max-w-lg mx-auto">Asesoría experta para dimensionar la solución ideal según tus necesidades</p>
         </div>
       </section>
+
+      <div className="container mx-auto px-4 pt-12">
+        <QuickQuoteForm />
+      </div>
 
       <div className="container mx-auto px-4 py-12">
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
