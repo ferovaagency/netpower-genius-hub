@@ -95,7 +95,7 @@ export default function QuickQuoteForm() {
   if (sent) {
     return (
       <div className="rounded-lg bg-success/10 border border-success/30 px-4 py-4 text-sm text-success font-medium text-center">
-        ✅ Solicitud recibida. Un asesor te responderá en menos de 1 hora hábil.
+        ✅ Solicitud recibida. Un asesor de Netpower te contactará pronto.
       </div>
     );
   }

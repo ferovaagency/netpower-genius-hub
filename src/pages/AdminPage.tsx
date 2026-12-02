@@ -472,7 +472,7 @@ export default function AdminPage() {
   };
 
   const sourceLabel = (s: string) => {
-    const m: Record<string, string> = { contact_form: "Formulario contacto", neti_chat: "Chat Neti (AI)", quote_page: "Página cotización" };
+    const m: Record<string, string> = { contact_form: "Formulario contacto", neti_chat: "Chat Neti (AI)", quote_page: "Página cotización", quote_form_short: "Cotización rápida (/cotizacion)" };
     return m[s] || s;
   };
 
