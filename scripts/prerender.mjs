@@ -18,6 +18,7 @@
  */
 import { readFile, writeFile, mkdir } from "node:fs/promises";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
+import { execSync } from "node:child_process";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -399,18 +400,68 @@ async function emit(route, html) {
 
 const sitemap = [];
 
-/** Anota una ruta para el sitemap. lastmod solo si es una fecha real. */
-function anunciar(route, lastmod) {
-  const fecha = lastmod ? new Date(lastmod) : null;
+/** Fecha valida mas reciente entre las dadas, o null. */
+function masReciente(...fechas) {
+  let max = null;
+  for (const f of fechas.flat()) {
+    if (!f) continue;
+    const d = new Date(f);
+    if (!Number.isNaN(d.getTime()) && (!max || d > max)) max = d;
+  }
+  return max;
+}
+
+/** Fecha del ultimo commit desplegado: es cuando cambio por ultima vez el
+ *  contenido de las paginas fijas (textos en el codigo). Si no hay git, la
+ *  fecha del build. */
+const FECHA_CODIGO = (() => {
+  try {
+    const out = execSync("git log -1 --format=%cI", { cwd: ROOT, stdio: ["ignore", "pipe", "ignore"] })
+      .toString().trim();
+    if (out && !Number.isNaN(new Date(out).getTime())) return out;
+  } catch { /* sin git en el entorno de build */ }
+  return new Date().toISOString();
+})();
+
+/** Anota una ruta para el sitemap. Toda URL lleva lastmod: la fecha real del
+ *  dato (ficha, articulo, el producto mas reciente del listado) o, si no hay,
+ *  la del ultimo commit. */
+function anunciar(route, ...lastmod) {
+  const fecha = masReciente(lastmod) || masReciente(FECHA_CODIGO);
   sitemap.push({
     loc: route === "/" ? DOMAIN : `${DOMAIN}${route}`,
-    lastmod: fecha && !Number.isNaN(fecha.getTime()) ? fecha.toISOString().slice(0, 10) : null,
+    lastmod: fecha.toISOString().slice(0, 10),
   });
 }
 
-// Todas las fichas activas van al sitemap, tambien las que aun no tienen foto
-// ni precio: se estan completando y deben descubrirse en cuanto se actualicen
-// (decision de Mafe, 26 nov 2026). Para sacar una ficha, se desactiva.
+/** Sube el lastmod de una ruta ya anotada (p. ej. la home, que muestra
+ *  productos que se cargan despues de anotar las rutas fijas). */
+function refrescarLastmod(route, ...fechas) {
+  const loc = route === "/" ? DOMAIN : `${DOMAIN}${route}`;
+  const u = sitemap.find((x) => x.loc === loc);
+  const f = u && masReciente(u.lastmod, fechas);
+  if (f) u.lastmod = f.toISOString().slice(0, 10);
+}
+
+// Regla del sitemap para fichas (2 dic 2026, tarea #5, reemplaza la de 26 nov):
+//  - Con precio (> 0): siempre va.
+//  - Sin precio ("bajo cotizacion"): va solo si su schema Product queda valido
+//    sin Offer, es decir con foto real (no la imagen por defecto), descripcion
+//    de al menos 50 caracteres y SKU. Es una ficha completa que se vende por
+//    cotizacion.
+//  - Sin precio y sin alguno de esos tres: la pagina se sigue generando, pero no
+//    se anuncia. En cuanto se complete (precio o foto+descripcion+SKU), el
+//    siguiente build la anuncia sola. Para sacarla del todo, se desactiva.
+const MIN_DESCRIPCION_SIN_PRECIO = 50;
+let fichasOmitidas = 0;
+
+function fichaAnunciable(p) {
+  if (Number(p.sale_price ?? p.price ?? 0) > 0) return true;
+  const foto = Array.isArray(p.images) && typeof p.images[0] === "string" && p.images[0].trim() !== "";
+  const descripcion = stripTags(p.description || p.short_description || "").length >= MIN_DESCRIPCION_SIN_PRECIO;
+  const sku = typeof p.sku === "string" && p.sku.trim() !== "";
+  return foto && descripcion && sku;
+}
 
 /** Textos de categoria de src/data/categorias-seo.ts. El objeto es JSON
  *  valido a proposito, asi que basta con recortar el literal y parsearlo. */
@@ -440,7 +491,7 @@ async function escribirSitemap() {
   const urls = sitemap
     .map((u) => `  <url><loc>${xmlEsc(u.loc)}</loc>${u.lastmod ? `<lastmod>${u.lastmod}</lastmod>` : ""}</url>`)
     .join("\n");
-  const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<!-- Generado por scripts/prerender.mjs en cada build. ${sitemap.length} URLs. -->\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls}\n</urlset>\n`;
+  const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<!-- Generado por scripts/prerender.mjs en cada build. ${sitemap.length} URLs. Fichas activas sin precio omitidas por no tener schema completo sin oferta: ${fichasOmitidas}. -->\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls}\n</urlset>\n`;
   await writeFile(path.join(DIST, "sitemap.xml"), xml, "utf8");
 }
 
@@ -724,7 +775,9 @@ async function main() {
       isPartOf: { "@id": `${DOMAIN}/#website` },
     }],
   }), listBody("Tienda", tiendaDesc, products)));
-  anunciar("/tienda");
+  anunciar("/tienda", FECHA_CODIGO, products.map((p) => p.updated_at));
+  refrescarLastmod("/", products.map((p) => p.updated_at));
+  refrescarLastmod("/marcas", products.map((p) => p.updated_at));
   written++;
 
   const categoriasSeo = await readCategoriasSeo();
@@ -766,7 +819,7 @@ async function main() {
         },
       }],
     }), listBody(c.name, description, inCat, categoriaSeoBody(seo) + enlacesDeListado(c.slug))));
-    if (inCat.length > 0) anunciar(`/categoria/${c.slug}`);
+    if (inCat.length > 0) anunciar(`/categoria/${c.slug}`, FECHA_CODIGO, inCat.map((p) => p.updated_at));
     written++;
   }
 
@@ -805,7 +858,7 @@ async function main() {
         },
       ],
     }), listBody(`${b.name} en Colombia`, description, deLaMarca, enlacesDeListado(null))));
-    anunciar(`/marcas/${b.slug}`);
+    anunciar(`/marcas/${b.slug}`, FECHA_CODIGO, deLaMarca.map((p) => p.updated_at));
     written++;
   }
 
@@ -920,7 +973,8 @@ async function main() {
       title, description, canonical: url, ogType: "product", ogImage: image,
       schemas: [productSchema, breadcrumb],
     }), productBody(p, cat, brand, relacionadosDe(p, cat))));
-    anunciar(`/producto/${p.slug}`, p.updated_at);
+    if (fichaAnunciable(p)) anunciar(`/producto/${p.slug}`, p.updated_at);
+    else fichasOmitidas++;
     written++;
   }
 
@@ -967,7 +1021,8 @@ async function main() {
         },
       ],
     }), blogBody(post)));
-    anunciar(`/blog/${post.slug}`, post.fecha_publicacion);
+    anunciar(`/blog/${post.slug}`, post.updated_at, post.fecha_publicacion);
+    refrescarLastmod("/blog", post.updated_at, post.fecha_publicacion);
     written++;
   }
 
@@ -984,7 +1039,7 @@ async function main() {
   }
 
   await escribirSitemap();
-  console.log(`[prerender] sitemap.xml con ${sitemap.length} URLs.`);
+  console.log(`[prerender] sitemap.xml con ${sitemap.length} URLs (${fichasOmitidas} fichas sin precio omitidas).`);
   console.log(
     `[prerender] ${written} rutas escritas (${products.length} productos, ${categories.length} categorías, ${posts.length} artículos).`,
   );

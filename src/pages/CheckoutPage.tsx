@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { Helmet } from "react-helmet-async";
 import { ArrowLeft, ShieldCheck, Truck, CreditCard, Loader2 } from "lucide-react";
@@ -7,7 +7,7 @@ import { formatCOP, categories, findProductById, decreaseInventory } from "@/dat
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import DataConsentCheckbox from "@/components/DataConsentCheckbox";
-import { guardarCompraPendiente } from "@/lib/analytics";
+import { aItemGa4, guardarCompraPendiente, trackInicioCheckout } from "@/lib/analytics";
 
 const WHATSAPP = "573504609431";
 
@@ -70,6 +70,14 @@ export default function CheckoutPage() {
   const [receipt, setReceipt] = useState<File | null>(null);
   const [receiptError, setReceiptError] = useState<string | null>(null);
   const [consent, setConsent] = useState(false);
+
+  // begin_checkout una vez por visita al checkout, con lo que hay en el carrito.
+  const checkoutEmitido = useRef(false);
+  useEffect(() => {
+    if (checkoutEmitido.current || items.length === 0) return;
+    checkoutEmitido.current = true;
+    trackInicioCheckout(items.map((i) => aItemGa4(i.product, i.quantity)));
+  }, [items]);
 
   const [form, setForm] = useState({
     name: "", email: "", phone: "", idType: "CC", idNumber: "",
@@ -174,6 +182,7 @@ export default function CheckoutPage() {
           currency: "COP",
           payment_method: "wompi",
           item_count: orderItems.length,
+          items: items.map((i) => aItemGa4(i.product, i.quantity)),
         });
 
         // Redirect to Wompi — payment must complete there before order is confirmed
@@ -225,6 +234,7 @@ export default function CheckoutPage() {
         currency: "COP",
         payment_method: paymentMethod,
         item_count: orderItems.length,
+        items: items.map((i) => aItemGa4(i.product, i.quantity)),
       });
 
       decreaseInventory(items.map((item) => ({ productId: item.product.id, quantity: item.quantity })));

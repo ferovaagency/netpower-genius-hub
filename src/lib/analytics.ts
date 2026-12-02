@@ -13,6 +13,14 @@ const TRANSPORT: "gtag" | "gtm" = "gtag";
 export type LeadSource = "neti_chat" | "contact_form";
 export type Currency = "COP" | "USD";
 
+/** Item de ecommerce de GA4. Solo datos de catalogo, nunca del comprador. */
+export type Ga4Item = {
+  item_id: string;
+  item_name: string;
+  price?: number;
+  quantity?: number;
+};
+
 type EventMap = {
   page_view: { page_path: string; page_location: string };
   /** Nombre recomendado de GA4 para un lead. Se llamaba `cotizacion_enviada`;
@@ -35,6 +43,9 @@ type EventMap = {
    *  y alimenta los informes de Monetizacion con transaction_id + value +
    *  currency. Los informes por producto necesitan ademas un arreglo `items[]`
    *  que hoy no se envia, e `item_count` no es parametro estandar. */
+  view_item: { currency: Currency; value?: number; items: Ga4Item[] };
+  add_to_cart: { currency: Currency; value?: number; items: Ga4Item[] };
+  begin_checkout: { currency: Currency; value?: number; items: Ga4Item[] };
   purchase: {
     transaction_id: string;
     /** Opcional a proposito: en el retorno de Wompi desde otro dispositivo no
@@ -44,6 +55,7 @@ type EventMap = {
     currency: Currency;
     payment_method: string;
     item_count?: number;
+    items?: Ga4Item[];
   };
 };
 
@@ -54,7 +66,10 @@ const PARAM_ALLOWLIST: Record<AnalyticsEventName, readonly string[]> = {
   page_view: ["page_path", "page_location"],
   generate_lead: ["lead_source", "utm_source", "utm_medium", "utm_campaign", "tiene_gclid", "value", "currency"],
   whatsapp_click: ["origen", "page_path"],
-  purchase: ["transaction_id", "value", "currency", "payment_method", "item_count"],
+  view_item: ["currency", "value", "items"],
+  add_to_cart: ["currency", "value", "items"],
+  begin_checkout: ["currency", "value", "items"],
+  purchase: ["transaction_id", "value", "currency", "payment_method", "item_count", "items"],
 };
 
 // Un valor que huela a dato personal se descarta, aunque su clave este permitida.
@@ -65,6 +80,51 @@ const PII_PATTERNS: RegExp[] = [
 ];
 
 const MAX_STRING = 100;
+const MAX_ITEMS = 50;
+
+/** items[] de GA4: solo item_id, item_name, price y quantity. item_id es el
+ *  SKU (puede tener muchos digitos), asi que no pasa por el filtro de PII. */
+function sanitizeItems(raw: unknown): Ga4Item[] {
+  if (!Array.isArray(raw)) return [];
+  const out: Ga4Item[] = [];
+  for (const it of raw.slice(0, MAX_ITEMS)) {
+    if (!it || typeof it !== "object") continue;
+    const r = it as Record<string, unknown>;
+    const id = typeof r.item_id === "string" ? r.item_id.trim().slice(0, MAX_STRING) : "";
+    const name = typeof r.item_name === "string" ? r.item_name.trim() : "";
+    if (!id || !name) continue;
+    const item: Ga4Item = {
+      item_id: id,
+      // Correo o celular dentro del nombre: se reemplaza por el id.
+      item_name: PII_PATTERNS.slice(0, 2).some((re) => re.test(name)) ? id : name.slice(0, MAX_STRING),
+    };
+    if (typeof r.price === "number" && Number.isFinite(r.price) && r.price > 0) item.price = r.price;
+    if (typeof r.quantity === "number" && Number.isFinite(r.quantity) && r.quantity > 0) {
+      item.quantity = Math.floor(r.quantity);
+    }
+    out.push(item);
+  }
+  return out;
+}
+
+/** Convierte un producto del catalogo en item de GA4. */
+export function aItemGa4(
+  p: { id: string; sku?: string | null; name: string; price: number; salePrice?: number | null },
+  quantity = 1,
+): Ga4Item {
+  const precio = p.salePrice || p.price;
+  return {
+    item_id: (p.sku && p.sku.trim()) || p.id,
+    item_name: p.name,
+    ...(precio > 0 ? { price: precio } : {}),
+    quantity,
+  };
+}
+
+function valorItems(items: Ga4Item[]): number | undefined {
+  const v = items.reduce((s, i) => s + (i.price ?? 0) * (i.quantity ?? 1), 0);
+  return v > 0 ? v : undefined;
+}
 
 const isDev = (): boolean => {
   try {
@@ -95,13 +155,18 @@ export function stripQuery(url: string): string {
 function sanitize(
   name: AnalyticsEventName,
   raw: Record<string, unknown>
-): Record<string, string | number | boolean> {
+): Record<string, string | number | boolean | Ga4Item[]> {
   const allowed = PARAM_ALLOWLIST[name];
-  const out: Record<string, string | number | boolean> = {};
+  const out: Record<string, string | number | boolean | Ga4Item[]> = {};
 
   for (const key of Object.keys(raw)) {
     if (!allowed.includes(key)) continue;
     const value = raw[key];
+    if (key === "items") {
+      const items = sanitizeItems(value);
+      if (items.length) out.items = items;
+      continue;
+    }
     if (value === undefined || value === null || value === "") continue;
 
     if (typeof value === "number") {
@@ -169,6 +234,25 @@ function oncePersisted(key: string, fn: () => void): void {
 
 export function trackPageView(p: Params<"page_view">): void {
   send("page_view", p);
+}
+
+// ─── Ecommerce de GA4 ────────────────────────────────────────────────────────
+// Embudo estandar: view_item -> add_to_cart -> begin_checkout -> purchase.
+// Producto sin precio ("a cotizar"): el evento sale igual, sin value.
+
+export function trackVerProducto(items: Ga4Item[]): void {
+  if (!items.length) return;
+  send("view_item", { currency: "COP", value: valorItems(items), items });
+}
+
+export function trackAgregarAlCarrito(items: Ga4Item[]): void {
+  if (!items.length) return;
+  send("add_to_cart", { currency: "COP", value: valorItems(items), items });
+}
+
+export function trackInicioCheckout(items: Ga4Item[]): void {
+  if (!items.length) return;
+  send("begin_checkout", { currency: "COP", value: valorItems(items), items });
 }
 
 // ─── Google Ads ──────────────────────────────────────────────────────────────
@@ -256,6 +340,8 @@ export type CompraPendiente = {
   currency: Currency;
   payment_method: string;
   item_count: number;
+  /** Opcional: las compras pendientes guardadas antes de este cambio no lo traen. */
+  items?: Ga4Item[];
   guardada_en: number;
 };
 

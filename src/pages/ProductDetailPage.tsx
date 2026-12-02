@@ -9,6 +9,7 @@ import { useChat } from "@/contexts/ChatContext";
 import type { Product } from "@/types/store";
 import ProductCard from "@/components/store/ProductCard";
 import { sanitizeHtml } from "@/lib/sanitize";
+import { aItemGa4, trackVerProducto } from "@/lib/analytics";
 import { toRawPrice } from "@/lib/utils";
 import TrustBadges from "@/components/TrustBadges";
 import { OFERTA_ENVIO } from "@/lib/schema-oferta";
@@ -52,6 +53,11 @@ export default function ProductDetailPage() {
 
     load();
   }, [slug]);
+
+  // view_item de GA4: una vez por ficha cargada.
+  useEffect(() => {
+    if (product) trackVerProducto([aItemGa4(product)]);
+  }, [product]);
 
   // Relacionados, fuera del camino critico del primer pintado.
   useEffect(() => {

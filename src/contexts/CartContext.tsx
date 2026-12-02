@@ -2,6 +2,7 @@ import React, { createContext, useCallback, useContext, useState } from "react";
 import { CartItem, Product } from "@/types/store";
 import { toast } from "sonner";
 import { findProductById } from "@/data/store-data";
+import { aItemGa4, trackAgregarAlCarrito } from "@/lib/analytics";
 
 interface CartContextType {
   items: CartItem[];
@@ -66,6 +67,7 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
         : [...items, { product: liveProduct, quantity: nextQty }];
 
       persist(nextItems);
+      trackAgregarAlCarrito([aItemGa4(liveProduct, nextQty - currentQty)]);
 
       if (nextQty < currentQty + safeQty) {
         toast.warning(`Se ajustó al stock disponible (${liveProduct.stock} unidades)`);

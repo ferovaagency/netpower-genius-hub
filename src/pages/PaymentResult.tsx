@@ -35,6 +35,7 @@ export default function PaymentResult() {
       currency: "COP",
       payment_method: pendiente?.payment_method ?? "wompi",
       item_count: pendiente?.item_count,
+      items: pendiente?.items,
     });
     limpiarCompraPendiente();
   };
