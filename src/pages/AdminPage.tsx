@@ -7,6 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
+import { useVisibleInterval } from "@/hooks/useVisibleInterval";
 import { CheckCircle, XCircle, Search, Loader2, Eye, Trash2, Package, Users, ShoppingBag, Bell, Pencil, FileText, Mail, Phone, MessageCircle, Download, LayoutDashboard, Sparkles, Newspaper, Tags, Store, LogOut, Menu, X } from "lucide-react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { descargarCatalogo } from "@/lib/exportProducts";
@@ -100,11 +101,7 @@ export default function AdminPage() {
     setLoadingReqs(false);
   }, []);
 
-  useEffect(() => {
-    fetchRequests();
-    const interval = setInterval(fetchRequests, 8000);
-    return () => clearInterval(interval);
-  }, [fetchRequests]);
+  useVisibleInterval(fetchRequests, 8000);
 
   const handleAvailable = async (id: string) => {
     await supabase.from("availability_requests").update({ status: "available", updated_at: new Date().toISOString() }).eq("id", id);
@@ -437,11 +434,7 @@ export default function AdminPage() {
     setLoadingQuotes(false);
   }, []);
 
-  useEffect(() => {
-    fetchQuotes();
-    const interval = setInterval(fetchQuotes, 15000);
-    return () => clearInterval(interval);
-  }, [fetchQuotes]);
+  useVisibleInterval(fetchQuotes, 15000);
 
   const updateQuoteStatus = async (id: string, status: string) => {
     await supabase.from("quote_requests").update({ status }).eq("id", id);
@@ -533,11 +526,7 @@ export default function AdminPage() {
     setLoadingWa(false);
   }, []);
 
-  useEffect(() => {
-    fetchWaClicks();
-    const i = setInterval(fetchWaClicks, 30000);
-    return () => clearInterval(i);
-  }, [fetchWaClicks]);
+  useVisibleInterval(fetchWaClicks, 30000);
 
   const marcarEscribio = async (id: string, valor: boolean | null) => {
     const { error } = await (supabase as any)
@@ -659,11 +648,7 @@ export default function AdminPage() {
     setLoadingConvs(false);
   }, []);
 
-  useEffect(() => {
-    fetchConvs();
-    const interval = setInterval(fetchConvs, 20000);
-    return () => clearInterval(interval);
-  }, [fetchConvs]);
+  useVisibleInterval(fetchConvs, 20000);
 
   const deleteConv = async (id: string) => {
     if (!window.confirm("¿Eliminar esta conversación?")) return;
