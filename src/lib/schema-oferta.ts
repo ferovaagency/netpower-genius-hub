@@ -1,3 +1,10 @@
+// availability de schema.org según el stock (null = bajo cotización, 0 = agotado).
+// Misma regla que disponibilidad() en scripts/prerender.mjs.
+export function disponibilidad(stock: number | null | undefined): string {
+  if (stock === null || stock === undefined) return "https://schema.org/BackOrder";
+  return stock > 0 ? "https://schema.org/InStock" : "https://schema.org/OutOfStock";
+}
+
 // Datos de envío y devolución que acompañan cada Offer del schema Product.
 // scripts/prerender.mjs tiene la misma constante (OFERTA_ENVIO): si cambia la
 // política, actualizar los dos.

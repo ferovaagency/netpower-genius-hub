@@ -28,6 +28,9 @@ export default function SeoHead({
   isProduct = false,
   productData,
 }: SeoHeadProps) {
+  // Sin precio real no se declara Offer: Google exige price y no se inventan referencias.
+  const precio = toRawPrice(productData?.price);
+
   const productJsonLd = isProduct
     ? {
         "@context": "https://schema.org/",
@@ -40,14 +43,18 @@ export default function SeoHead({
           "@type": "Brand",
           name: "Netpower IT",
         },
-        offers: {
-          "@type": "Offer",
-          url: canonicalUrl,
-          priceCurrency: productData?.priceCurrency ?? "COP",
-          price: toRawPrice(productData?.price),
-          availability: productData?.availability ?? "https://schema.org/InStock",
-          areaServed: "CO",
-        },
+        ...(precio > 0
+          ? {
+              offers: {
+                "@type": "Offer",
+                url: canonicalUrl,
+                priceCurrency: productData?.priceCurrency ?? "COP",
+                price: precio,
+                availability: productData?.availability ?? "https://schema.org/InStock",
+                areaServed: "CO",
+              },
+            }
+          : {}),
       }
     : null;
 
