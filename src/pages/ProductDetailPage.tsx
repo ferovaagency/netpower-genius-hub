@@ -14,6 +14,7 @@ import { toRawPrice } from "@/lib/utils";
 import TrustBadges from "@/components/TrustBadges";
 import { disponibilidad, OFERTA_ENVIO } from "@/lib/schema-oferta";
 import { tituloPagina, descripcionPagina } from "@/lib/seo";
+import { fichaCompleta } from "@/lib/ficha-completa";
 import AccventSyndicatedContent from "@/components/product/AccventSyndicatedContent";
 
 const WHATSAPP_NUMBER = "573504609431";
@@ -195,6 +196,7 @@ export default function ProductDetailPage() {
         <title>{tituloPagina(product.metaTitle || `${product.name} | Netpower IT`)}</title>
         <meta name="description" content={descripcionPagina(product.metaDesc || product.shortDesc)} />
         <link rel="canonical" href={`https://netpowerit.co/producto/${product.slug}`} />
+        {!fichaCompleta(product) && <meta name="robots" content="noindex, follow" />}
         <meta property="og:type" content="product" />
         <meta property="og:title" content={product.name} />
         <meta property="og:description" content={descripcionPagina(product.metaDesc || product.shortDesc)} />

@@ -486,8 +486,10 @@ function refrescarLastmod(route, ...fechas) {
 //    de al menos 50 caracteres y SKU. Es una ficha completa que se vende por
 //    cotizacion.
 //  - Sin precio y sin alguno de esos tres: la pagina se sigue generando, pero no
-//    se anuncia. En cuanto se complete (precio o foto+descripcion+SKU), el
-//    siguiente build la anuncia sola. Para sacarla del todo, se desactiva.
+//    se anuncia y lleva "noindex, follow" (7 dic 2026, tarea #29). En cuanto se
+//    complete (precio o foto+descripcion+SKU), el siguiente build la anuncia y le
+//    quita el noindex sola. Para sacarla del todo, se desactiva.
+// Igual a src/lib/ficha-completa.ts: si cambia la regla, actualizar los dos.
 const MIN_DESCRIPCION_SIN_PRECIO = 50;
 let fichasOmitidas = 0;
 
@@ -676,7 +678,7 @@ async function main() {
         canonical: `${DOMAIN}/404`,
       }).replace(
         "</head>",
-        '<meta name="robots" content="noindex, follow">\n</head>',
+        '<meta name="robots" content="noindex, follow" data-rh="true">\n</head>',
       ),
       `<main><h1>Página no encontrada</h1>` +
         `<p>La dirección que abriste no existe o cambió.</p>` +
@@ -1005,11 +1007,15 @@ async function main() {
       ],
     };
 
-    await emit(`/producto/${p.slug}`, applyBody(applyHead(template, {
+    const anunciable = fichaAnunciable(p);
+    const html = applyBody(applyHead(template, {
       title, description, canonical: url, ogType: "product", ogImage: image,
       schemas: [productSchema, breadcrumb],
-    }), productBody(p, cat, brand, relacionadosDe(p, cat))));
-    if (fichaAnunciable(p)) anunciar(`/producto/${p.slug}`, p.updated_at);
+    }), productBody(p, cat, brand, relacionadosDe(p, cat)));
+    await emit(`/producto/${p.slug}`, anunciable
+      ? html
+      : html.replace("</head>", '<meta name="robots" content="noindex, follow" data-rh="true">\n</head>'));
+    if (anunciable) anunciar(`/producto/${p.slug}`, p.updated_at);
     else fichasOmitidas++;
     written++;
   }
