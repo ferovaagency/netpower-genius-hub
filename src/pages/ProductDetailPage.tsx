@@ -12,7 +12,7 @@ import { sanitizeHtml } from "@/lib/sanitize";
 import { aItemGa4, trackVerProducto } from "@/lib/analytics";
 import { toRawPrice } from "@/lib/utils";
 import TrustBadges from "@/components/TrustBadges";
-import { OFERTA_ENVIO } from "@/lib/schema-oferta";
+import { disponibilidad, OFERTA_ENVIO } from "@/lib/schema-oferta";
 import { tituloPagina, descripcionPagina } from "@/lib/seo";
 import AccventSyndicatedContent from "@/components/product/AccventSyndicatedContent";
 
@@ -216,7 +216,7 @@ export default function ProductDetailPage() {
                   "url": `https://netpowerit.co/producto/${product.slug}`,
                   "priceCurrency": "COP",
                   "price": schemaPrice,
-                  "availability": product.stock !== null && product.stock !== undefined && product.stock > 0 ? "https://schema.org/InStock" : "https://schema.org/OutOfStock",
+                  "availability": disponibilidad(product.stock),
                   "seller": { "@type": "Organization", "@id": "https://netpowerit.co/#organization", "name": "Netpower IT" },
                   ...OFERTA_ENVIO,
                 }
