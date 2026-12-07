@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { Helmet } from "react-helmet-async";
 import { supabase } from "@/integrations/supabase/client";
 import { formatCOP } from "@/data/store-data";
@@ -92,9 +92,16 @@ export default function AdminPage() {
   const [altResults, setAltResults] = useState<any[]>([]);
   const [suggested, setSuggested] = useState<any[]>([]);
 
+  // La limpieza de solicitudes ya respondidas (más de 24 h) corre una sola vez
+  // por carga del admin: dentro del sondeo era una escritura cada 8 s.
+  const limpiezaHecha = useRef(false);
+
   const fetchRequests = useCallback(async () => {
-    const cutoff = new Date(Date.now() - 86400000).toISOString();
-    await supabase.from("availability_requests").delete().neq("status", "pending").lt("updated_at", cutoff);
+    if (!limpiezaHecha.current) {
+      limpiezaHecha.current = true;
+      const cutoff = new Date(Date.now() - 86400000).toISOString();
+      await supabase.from("availability_requests").delete().neq("status", "pending").lt("updated_at", cutoff);
+    }
     const { data } = await supabase.from("availability_requests").select("*").order("created_at", { ascending: false });
     setRequests(data || []);
     setPendingCount((data || []).filter((r: any) => r.status === "pending").length);
