@@ -131,16 +131,16 @@ function applyHead(html, { title, description, canonical, ogType, ogImage, schem
   };
 
   replaceAll(/<title>[\s\S]*?<\/title>/i, `<title>${t}</title>`);
-  replaceAll(/<meta\s+name="description"[^>]*>/gi, `<meta name="description" content="${d}">`);
-  replaceAll(/<meta\s+property="og:title"[^>]*>/gi, `<meta property="og:title" content="${t}">`);
+  replaceAll(/<meta\s+name="description"[^>]*>/gi, `<meta name="description" content="${d}" data-rh="true">`);
+  replaceAll(/<meta\s+property="og:title"[^>]*>/gi, `<meta property="og:title" content="${t}" data-rh="true">`);
   replaceAll(/<meta\s+name="twitter:title"[^>]*>/gi, `<meta name="twitter:title" content="${t}">`);
-  replaceAll(/<meta\s+property="og:description"[^>]*>/gi, `<meta property="og:description" content="${d}">`);
+  replaceAll(/<meta\s+property="og:description"[^>]*>/gi, `<meta property="og:description" content="${d}" data-rh="true">`);
   replaceAll(/<meta\s+name="twitter:description"[^>]*>/gi, `<meta name="twitter:description" content="${d}">`);
-  replaceAll(/<meta\s+property="og:url"[^>]*>/gi, `<meta property="og:url" content="${url}">`);
-  replaceAll(/<meta\s+property="og:type"[^>]*>/gi, `<meta property="og:type" content="${esc(ogType || "website")}">`);
+  replaceAll(/<meta\s+property="og:url"[^>]*>/gi, `<meta property="og:url" content="${url}" data-rh="true">`);
+  replaceAll(/<meta\s+property="og:type"[^>]*>/gi, `<meta property="og:type" content="${esc(ogType || "website")}" data-rh="true">`);
   replaceAll(/<meta\s+property="og:image"[^>]*>/gi, `<meta property="og:image" content="${img}">`);
   replaceAll(/<meta\s+name="twitter:image"[^>]*>/gi, `<meta name="twitter:image" content="${img}">`);
-  replaceAll(/<link\s+rel="canonical"[^>]*>/gi, `<link rel="canonical" href="${url}">`);
+  replaceAll(/<link\s+rel="canonical"[^>]*>/gi, `<link rel="canonical" href="${url}" data-rh="true">`);
   replaceAll(/<link\s+rel="alternate"\s+hreflang="es-co"[^>]*>/gi, `<link rel="alternate" hreflang="es-co" href="${url}">`);
 
   if (schemas?.length) {
