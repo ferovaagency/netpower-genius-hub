@@ -19,6 +19,7 @@
 //    solo ensucia el diagnostico de la cuenta.
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { marcaReal } from "./marcas.ts";
 
 const DOMAIN = "https://netpowerit.co";
 
@@ -126,7 +127,7 @@ Deno.serve(async () => {
       const specs = (p.specs ?? null) as Record<string, unknown> | null;
       const gtin = gtinReal(specs);
       const mpn = mpnReal(p.sku, specs);
-      const marca = limpio(p.brand);
+      const marca = marcaReal(p.brand, p.name);
       const disponible = (p.stock ?? 0) > 0;
 
       // Google exige gtin, o bien marca + mpn. Si no hay ninguno de los dos,
