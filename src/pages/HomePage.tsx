@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { motion } from "framer-motion";
-import { ArrowRight, BookOpen, ShieldCheck, Truck, Headphones, FileText, Star, CheckCircle, Zap, PlugZap, TrendingUp } from "lucide-react";
+import { ArrowRight, BookOpen, ShieldCheck, Truck, Headphones, FileText, Star, CheckCircle, Zap, PlugZap, TrendingUp, Gift } from "lucide-react";
 import { categories, products } from "@/data/store-data";
 import { supabase } from "@/integrations/supabase/client";
 import { useChat } from "@/contexts/ChatContext";
@@ -12,6 +12,7 @@ import TrustBadges from "@/components/TrustBadges";
 import ctaBanner from "@/assets/cta-banner.jpg";
 import bannerTienda from "@/assets/banner-tienda.jpg";
 import bannerForzaAtlas from "@/assets/banner-forza-atlas.jpg";
+import bannerNavidad from "@/assets/banner-navidad.webp";
 
 // Logos de marca comprimidos (public/brand-logos, webp de 96 px de alto).
 // Si una marca no tiene copia local se usa el logo original de la base.
@@ -26,12 +27,13 @@ type SlideCTA =
 
 type Slide = {
   image: string;
+  alt?: string;
   badge: string | null;
   titleParts: [string, string, string]; // before, highlight (text-primary), after
   subtitle: string;
   cta: SlideCTA;
   secondaryCta?: SlideCTA;
-  layout?: "default" | "forza" | "office";
+  layout?: "default" | "forza" | "office" | "navidad";
 };
 
 // Slide Forza: pastillas con iconos, texto despejado para no tapar el logo del banner.
@@ -53,6 +55,17 @@ const slides: Slide[] = [
       label: "Consulta con un especialista",
       href: "https://wa.me/573504609431?text=Hola,%20me%20interesa%20la%20UPS%20Online%20Forza%20Serie%20Atlas",
     },
+  },
+  // Temporada de Navidad: quitar este bloque (y banner-navidad.webp) en enero.
+  // No va de primero para no cambiar la imagen LCP.
+  {
+    image: bannerNavidad,
+    alt: "Árbol de Navidad formado por nodos de red conectados, con estrella y regalos",
+    layout: "navidad",
+    badge: null,
+    titleParts: ["Que esta Navidad ", "nada se apague", ""],
+    subtitle: "UPS, baterías, redes y servidores para tu empresa, con garantía oficial y envío a todo Colombia.",
+    cta: { type: "link", label: "Ver catálogo", to: "/tienda" },
   },
   // Catálogo y cotización en un solo banner.
   {
@@ -191,13 +204,13 @@ export default function HomePage() {
           >
             <img
               src={slide.image}
-              alt=""
+              alt={slide.alt ?? ""}
               width={1920}
               height={800}
               {...({ fetchpriority: idx === 0 ? "high" : "low" } as any)}
               loading={idx === 0 ? "eager" : "lazy"}
               decoding={idx === 0 ? "sync" : "async"}
-              className={`absolute inset-0 w-full h-full object-cover ${slide.layout === "office" ? "object-[78%_center] md:object-center" : slide.layout === "forza" ? "object-[30%_center] md:object-center" : "object-center"}`}
+              className={`absolute inset-0 w-full h-full object-cover ${slide.layout === "office" ? "object-[78%_center] md:object-center" : slide.layout === "forza" ? "object-[30%_center] md:object-center" : slide.layout === "navidad" ? "object-[84%_center] lg:object-center" : "object-center"}`}
             />
             <div className={`absolute inset-0 ${slide.layout === "office" ? "bg-gradient-to-r from-surface-dark/80 via-surface-dark/20 to-transparent" : slide.layout === "forza" ? "bg-gradient-to-t from-surface-dark/95 via-surface-dark/25 to-transparent" : "bg-gradient-to-r from-surface-dark/95 via-surface-dark/70 to-transparent"}`} />
           </div>
@@ -223,7 +236,11 @@ export default function HomePage() {
               )}
               {!currentSlideData.badge && !isForzaSlide && (
                 <motion.div variants={fadeUp} className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-primary/15 backdrop-blur-sm border border-primary/25 text-primary text-xs font-semibold mb-5">
-                  <CheckCircle className="w-3 h-3" /> Distribuidores autorizados
+                  {currentSlideData.layout === "navidad" ? (
+                    <><Gift className="w-3 h-3" aria-hidden="true" /> Feliz Navidad</>
+                  ) : (
+                    <><CheckCircle className="w-3 h-3" /> Distribuidores autorizados</>
+                  )}
                 </motion.div>
               )}
               <motion.h1 variants={fadeUp} className={`font-extrabold text-card leading-tight mb-4 ${isForzaSlide ? "text-2xl md:text-3xl" : "text-3xl md:text-4xl lg:text-5xl"}`}>
