@@ -552,6 +552,19 @@ async function readCategoriasSeo() {
   }
 }
 
+/** Textos de marca de src/data/marcas-seo.ts, mismo formato JSON. */
+async function readMarcasSeo() {
+  try {
+    const src = await readFile(path.join(ROOT, "src/data/marcas-seo.ts"), "utf8");
+    const inicio = src.indexOf("{", src.indexOf("MARCAS_SEO"));
+    const fin = src.lastIndexOf("}");
+    return JSON.parse(src.slice(inicio, fin + 1));
+  } catch (err) {
+    console.warn(`[prerender] no se pudieron leer los textos de marca (${err.message}); se omiten.`);
+    return {};
+  }
+}
+
 function categoriaSeoBody(seo) {
   if (!seo) return "";
   const faqs = seo.faqs?.length
@@ -1027,15 +1040,32 @@ async function main() {
   //     agrega una regla catch-all de /marcas/* en vercel.json, cualquier otra
   //     marca cae en el 404 real en vez de servir la home con 200, que es el
   //     fallo que ya arrastra /producto/*.
+  const marcasSeo = await readMarcasSeo();
   for (const b of brands) {
     const deLaMarca = products.filter((p) => brandById.get(p.brand)?.id === b.id);
     if (deLaMarca.length === 0) continue;
     const url = `${DOMAIN}/marcas/${b.slug}`;
-    const title = `${b.name} en Colombia — Distribuidor autorizado | Netpower IT`;
-    const description = `Catalogo ${b.name} con precio en pesos, disponibilidad real y garantia en Colombia. ${deLaMarca.length} referencias y asesoria para elegir la capacidad correcta.`;
+    const seo = marcasSeo[b.slug];
+    const title = seo ? seo.metaTitle : `${b.name} en Colombia — Distribuidor autorizado | Netpower IT`;
+    const description = seo
+      ? seo.metaDescription
+      : `Catalogo ${b.name} con precio en pesos, disponibilidad real y garantia en Colombia. ${deLaMarca.length} referencias y asesoria para elegir la capacidad correcta.`;
+    const faqSchema = seo?.faqs?.length
+      ? [{
+          "@context": "https://schema.org",
+          "@type": "FAQPage",
+          "@id": `${url}#faq`,
+          mainEntity: seo.faqs.map((f) => ({
+            "@type": "Question",
+            name: f.question,
+            acceptedAnswer: { "@type": "Answer", text: f.answer },
+          })),
+        }]
+      : [];
     await emit(`/marcas/${b.slug}`, applyBody(applyHead(template, {
       title, description, canonical: url,
       schemas: [
+        ...faqSchema,
         {
           "@context": "https://schema.org",
           "@type": "CollectionPage",
@@ -1056,7 +1086,7 @@ async function main() {
           ],
         },
       ],
-    }), listBody(`${b.name} en Colombia`, description, deLaMarca, enlacesDeListado(null))));
+    }), listBody(`${b.name} en Colombia`, seo ? seo.intro : description, deLaMarca, categoriaSeoBody(seo) + enlacesDeListado(null))));
     anunciar(`/marcas/${b.slug}`, FECHA_CODIGO, deLaMarca.map((p) => p.updated_at));
     written++;
   }
