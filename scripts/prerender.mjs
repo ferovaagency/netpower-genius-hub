@@ -465,7 +465,7 @@ async function emit(route, html) {
 //    rutas acaba de escribir, asi que el sitemap no puede anunciar una URL que
 //    no exista.
 // Si falla la lectura de productos no se escribe nada y queda el
-// public/sitemap.xml, que es un indice hacia la funcion: peor, pero no vacio.
+// public/sitemap.xml, un respaldo con las paginas principales: peor, pero no vacio.
 
 const sitemap = [];
 
