@@ -1,9 +1,9 @@
 import { Link } from "react-router-dom";
 import { Mail, Phone, MapPin, Clock } from "lucide-react";
-import { categories, brands } from "@/data/store-data";
+import { categories, brands, subcategories } from "@/data/store-data";
 import logoImg from "@/assets/logo-netpower-it.png";
 
-const footerCategories = categories.filter(c => c.slug !== "servidores");
+const footerCategories = [...categories.filter(c => c.slug !== "servidores"), ...subcategories];
 
 export default function Footer() {
   return (

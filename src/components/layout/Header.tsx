@@ -7,7 +7,8 @@ import { useChat } from "@/contexts/ChatContext";
 import { supabase } from "@/integrations/supabase/client";
 import { motion, AnimatePresence } from "framer-motion";
 
-type SubCat = { label: string; q: string };
+// q lleva a /buscar; path, a una pagina propia (subcategoria con URL indexable).
+type SubCat = { label: string; q?: string; path?: string };
 type ParentCat = { slug: string; label: string; categoria: string; subs: SubCat[] };
 type SearchProduct = {
   id: string;
@@ -25,6 +26,7 @@ const categoryMenu: ParentCat[] = [
     { label: "Interactiva", q: "ups interactiva" },
     { label: "Online", q: "ups online" },
     { label: "PDU", q: "pdu" },
+    { label: "Reguladores de voltaje", path: "/categoria/reguladores-de-voltaje" },
   ]},
   { slug: "servidores", label: "Servidores", categoria: "servidores", subs: [
     { label: "Torre", q: "servidor torre" },
@@ -198,7 +200,7 @@ export default function Header() {
                           {parent.subs.map((sub) => (
                             <li key={sub.label}>
                               <Link
-                                to={`/buscar?q=${encodeURIComponent(sub.q)}`}
+                                to={sub.path ?? `/buscar?q=${encodeURIComponent(sub.q ?? sub.label)}`}
                                 onClick={() => setCatOpen(false)}
                                 className="block text-xs text-muted-foreground hover:text-primary transition py-1"
                               >
@@ -398,7 +400,7 @@ export default function Header() {
                             {parent.subs.map((sub) => (
                               <li key={sub.label}>
                                 <Link
-                                  to={`/buscar?q=${encodeURIComponent(sub.q)}`}
+                                  to={sub.path ?? `/buscar?q=${encodeURIComponent(sub.q ?? sub.label)}`}
                                   className="block py-2 text-sm text-muted-foreground transition hover:text-primary"
                                 >
                                   {sub.label}

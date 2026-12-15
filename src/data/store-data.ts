@@ -32,6 +32,31 @@ export const categories: Category[] = [
   { id: "8", slug: "accesorios", name: "Accesorios", description: "Teclados, mouse, cables, adaptadores y más", image: "", icon: "🔌", lucideIcon: createElement(Cable, { className: "w-4 h-4" }), productCount: 89 },
 ];
 
+/**
+ * Subcategorias con URL propia (/categoria/<slug>). La base no guarda la
+ * subcategoria, asi que un producto entra por su nombre o su referencia:
+ *  - nombre:     expresion regular contra el nombre (sin distinguir mayusculas).
+ *  - referencia: expresion regular contra el MPN o, si no hay, el SKU.
+ *  - excluir:    si el nombre coincide con esta, el producto no entra.
+ * La regla vive en src/lib/subcategorias.ts y scripts/prerender.mjs lee estas
+ * lineas tal cual: cada subcategoria va en UNA linea, con comillas dobles y sin
+ * barras invertidas en las expresiones.
+ */
+export interface Subcategory {
+  id: string;
+  slug: string;
+  name: string;
+  description: string;
+  parentSlug: string;
+  nombre?: string;
+  referencia?: string;
+  excluir?: string;
+}
+
+export const subcategories: Subcategory[] = [
+  { id: "s1", slug: "reguladores-de-voltaje", name: "Reguladores de Voltaje", description: "Reguladores de voltaje para computador, oficina y electrodomésticos: corrigen subidas y bajones de la red", parentSlug: "ups", nombre: "regulador|estabilizador", referencia: "^FVR", excluir: "^ups|bater|de carga|solar|mppt|pwm|moto" },
+];
+
 export const brands: Brand[] = [
   { id: "1", slug: "apc", name: "APC", logo: apcLogo },
   { id: "2", slug: "cdp", name: "CDP", logo: cdpLogo },

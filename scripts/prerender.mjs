@@ -185,17 +185,25 @@ async function readStoreData() {
         slug: field(l, "slug"),
         name: field(l, "name"),
         description: field(l, "description"),
+        parentSlug: field(l, "parentSlug"),
+        nombre: field(l, "nombre"),
+        referencia: field(l, "referencia"),
+        excluir: field(l, "excluir"),
       }));
   };
 
-  return { categories: parseBlock("categories"), brands: parseBlock("brands") };
+  return {
+    categories: parseBlock("categories"),
+    brands: parseBlock("brands"),
+    subcategories: parseBlock("subcategories"),
+  };
 }
 
 // ─── productos desde Supabase ────────────────────────────────────────────────
 
 const PRODUCT_COLUMNS = [
   "slug", "name", "description", "short_description", "price", "sale_price",
-  "sku", "stock", "images", "category", "brand", "meta_title", "meta_description",
+  "sku", "mpn", "stock", "images", "category", "brand", "meta_title", "meta_description",
   "updated_at", "featured",
 ].join(",");
 
@@ -311,7 +319,7 @@ function productBody(p, cat, brand, relacionados = []) {
         }).join("") +
         `</ul>`
       : "",
-    enlacesDeSalida(cat, brand),
+    enlacesDeSalida(cat, brand, p),
     `<p><a href="/cotizacion">Solicitar cotización</a></p></main>`,
   ].join("");
 }
@@ -346,12 +354,25 @@ function vitrina(p) {
 const porVitrina = (lista) => [...lista].sort((a, b) => vitrina(b) - vitrina(a));
 
 let categoriasPorSlug = new Map();
+let subcategoriasLista = [];
 
-function enlacesDeSalida(cat, brand) {
+/** Subcategoria con URL propia (src/data/store-data.ts, `subcategories`).
+ *  Igual a enSubcategoria() de src/lib/subcategorias.ts: si cambia, actualizar los dos. */
+function enSubcategoria(p, sub) {
+  const nombre = String(p.name || "").trim();
+  if (sub.excluir && new RegExp(sub.excluir, "i").test(nombre)) return false;
+  if (sub.nombre && new RegExp(sub.nombre, "i").test(nombre)) return true;
+  const ref = String(p.mpn || p.sku || "").trim();
+  return Boolean(sub.referencia && ref && new RegExp(sub.referencia, "i").test(ref));
+}
+
+function enlacesDeSalida(cat, brand, p) {
+  const subs = p ? subcategoriasLista.filter((s) => enSubcategoria(p, s)) : [];
   const vecinas = (cat ? CATEGORIAS_VECINAS[cat.slug] || [] : [])
     .map((s) => categoriasPorSlug.get(s))
     .filter(Boolean);
   const items = [
+    ...subs.map((s) => `<li><a href="/categoria/${esc(s.slug)}">Más ${esc(s.name.toLowerCase())}</a></li>`),
     cat ? `<li><a href="/categoria/${esc(cat.slug)}">Más ${esc(cat.name)}</a></li>` : "",
     brand?.slug ? `<li><a href="/marcas/${esc(brand.slug)}">Todo ${esc(brand.name)} en Colombia</a></li>` : "",
     ...vecinas.map((v) => `<li><a href="/categoria/${esc(v.slug)}">${esc(v.name)}</a></li>`),
@@ -638,7 +659,7 @@ async function main() {
     process.exit(1);
   }
   const template = normalizeTemplate(await readFile(path.join(DIST, "index.html"), "utf8"));
-  const { categories, brands } = await readStoreData();
+  const { categories, brands, subcategories } = await readStoreData();
 
   // La base guarda la marca y la categoria unas veces por id ("27") y otras por
   // nombre ("Forza", "UPS y Accesorios"). Medido el 29 sep 2026: 612 de 613
@@ -729,6 +750,17 @@ async function main() {
 
   // Indices para el enlazado interno (ver "enlazado interno" arriba).
   categoriasPorSlug = new Map(categories.map((c) => [c.slug, c]));
+  subcategoriasLista = subcategories;
+  const productosDeSub = (sub) => products.filter((p) => enSubcategoria(p, sub));
+  /** Enlaces a las subcategorias de una categoria (solo las que tienen productos). */
+  const enlacesASubcategorias = (slugPadre) => {
+    const subs = subcategories.filter((s) => s.parentSlug === slugPadre && productosDeSub(s).length > 0);
+    return subs.length
+      ? `<h2>Subcategorías</h2><ul>` +
+          subs.map((s) => `<li><a href="/categoria/${esc(s.slug)}">${esc(s.name)}</a></li>`).join("") +
+          `</ul>`
+      : "";
+  };
   const porCategoria = new Map();
   for (const p of products) {
     const c = catById.get(p.category);
@@ -789,6 +821,9 @@ async function main() {
     return (
       `<h2>Otras categorías</h2><ul>` +
       cats.map((c) => `<li><a href="/categoria/${esc(c.slug)}">${esc(c.name)}</a></li>`).join("") +
+      subcategoriasLista
+        .filter((sc) => sc.slug !== slugActual && productosDeSub(sc).length > 0)
+        .map((sc) => `<li><a href="/categoria/${esc(sc.slug)}">${esc(sc.name)}</a></li>`).join("") +
       `</ul><h2>Marcas</h2><ul>` +
       marcasTop.map((b) => `<li><a href="/marcas/${esc(b.slug)}">${esc(b.name)}</a></li>`).join("") +
       `</ul>`
@@ -856,8 +891,75 @@ async function main() {
           ],
         },
       }],
-    }), listBody(c.name, description, inCat, categoriaSeoBody(seo) + enlacesDeListado(c.slug))));
+    }), listBody(c.name, description, inCat, enlacesASubcategorias(c.slug) + categoriaSeoBody(seo) + enlacesDeListado(c.slug))));
     if (inCat.length > 0) anunciar(`/categoria/${c.slug}`, FECHA_CODIGO, inCat.map((p) => p.updated_at));
+    written++;
+  }
+
+  // 2.a' Subcategorias (/categoria/reguladores-de-voltaje). Misma pagina que una
+  //      categoria, con el padre en el breadcrumb. Solo se anuncia si tiene
+  //      productos; si queda vacia se emite igual (la app la sirve) con noindex.
+  for (const sub of subcategories) {
+    const padre = categoriasPorSlug.get(sub.parentSlug);
+    const inSub = productosDeSub(sub);
+    const url = `${DOMAIN}/categoria/${sub.slug}`;
+    const seo = categoriasSeo[sub.slug];
+    const title = seo?.metaTitle || `${sub.name} | Netpower IT`;
+    const description = seo?.metaDescription || `${sub.description}. Envío a toda Colombia con Netpower IT.`;
+    const faqSchema = seo?.faqs?.length
+      ? [{
+          "@context": "https://schema.org",
+          "@type": "FAQPage",
+          "@id": `${url}#faq`,
+          mainEntity: seo.faqs.map((f) => ({
+            "@type": "Question",
+            name: f.question,
+            acceptedAnswer: { "@type": "Answer", text: f.answer },
+          })),
+        }]
+      : [];
+    const itemList = inSub.length
+      ? [{
+          "@context": "https://schema.org",
+          "@type": "ItemList",
+          "@id": `${url}#productos`,
+          numberOfItems: inSub.length,
+          itemListElement: porVitrina(inSub).slice(0, 50).map((p, i) => ({
+            "@type": "ListItem",
+            position: i + 1,
+            url: `${DOMAIN}/producto/${p.slug}`,
+            name: p.name,
+          })),
+        }]
+      : [];
+    let html = applyBody(applyHead(template, {
+      title, description, canonical: url,
+      schemas: [...faqSchema, ...itemList, {
+        "@context": "https://schema.org",
+        "@type": "CollectionPage",
+        "@id": `${url}#page`,
+        name: title,
+        description,
+        url,
+        isPartOf: { "@id": `${DOMAIN}/#website` },
+        breadcrumb: {
+          "@type": "BreadcrumbList",
+          itemListElement: [
+            { "@type": "ListItem", position: 1, name: "Inicio", item: DOMAIN },
+            { "@type": "ListItem", position: 2, name: "Tienda", item: `${DOMAIN}/tienda` },
+            ...(padre ? [{ "@type": "ListItem", position: 3, name: padre.name, item: `${DOMAIN}/categoria/${padre.slug}` }] : []),
+            { "@type": "ListItem", position: padre ? 4 : 3, name: sub.name, item: url },
+          ],
+        },
+      }],
+    }), listBody(sub.name, description, inSub, categoriaSeoBody(seo) + enlacesDeListado(sub.parentSlug)));
+    if (inSub.length === 0) {
+      html = html.replace("</head>", '<meta name="robots" content="noindex, follow" data-rh="true">\n</head>');
+    }
+    await emit(`/categoria/${sub.slug}`, html);
+    if (inSub.length > 0) anunciar(`/categoria/${sub.slug}`, FECHA_CODIGO, inSub.map((p) => p.updated_at));
+    console.log(`[prerender] subcategoria ${sub.slug}: ${inSub.length} productos (${inSub.filter(fichaAnunciable).length} indexables)`);
+    for (const p of inSub) console.log(`[prerender]   ${fichaAnunciable(p) ? "index  " : "noindex"} ${p.slug} | ${p.name}`);
     written++;
   }
 
