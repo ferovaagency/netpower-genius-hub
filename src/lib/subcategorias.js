@@ -166,9 +166,9 @@ export const SUBCATEGORIAS = [
     name: "UPS 3 kVA",
     keyword: "ups 3kva (390) · ups de 3kva · ups 3000va",
     h1: "UPS de 3 kVA (3000 VA)",
-    intro: "UPS de 3.000 VA online de doble conversión, en torre o rack, para servidores, racks de comunicaciones y pequeñas salas de cómputo.",
+    intro: "UPS de 3.000 VA, casi todas online de doble conversión, en torre o rack, para servidores, racks de comunicaciones y salas de cómputo pequeñas.",
     metaTitle: "UPS 3 kVA (3000 VA) Online para Servidor | Netpower IT",
-    metaDescription: "UPS de 3 kVA (3000 VA) online de doble conversión Forza y APC, en torre o rack, para servidores y racks de red. Envío a toda Colombia.",
+    metaDescription: "UPS de 3 kVA (3000 VA) online Forza, APC, SAT y Powest, en torre o rack, para servidores y racks de red. Envío a toda Colombia.",
     regla: { tipo: "ups", vaMin: 2900, vaMax: 3000 },
     html: "<h2>UPS de 3 kVA para servidores y racks</h2><p>La UPS de 3 kVA (3.000 VA) es la más pedida para salas de servidores pequeñas: sostiene uno o dos servidores con su almacenamiento, el switch y el firewall, o un rack de comunicaciones completo. En las online de doble conversión entrega hasta 2.700 o 3.000 W.</p><h3>Por qué online en 3 kVA</h3><p>A partir de esta capacidad casi siempre se protege equipo crítico, y una <a href=\"/categoria/ups/online\">UPS online</a> entrega energía regenerada todo el tiempo, filtra el ruido de la red y no tiene tiempo de transferencia. Muchas traen tarjeta de red opcional para apagar los servidores de forma ordenada cuando se agota la batería.</p><h3>Instalación eléctrica</h3><p>Algunas UPS de 3 kVA usan una toma NEMA L5-30 de 30 A en lugar del enchufe común. Revisa la ficha técnica y confirma con tu electricista que el circuito soporta la carga.</p><h3>Más autonomía</h3><p>Con media carga, una UPS de 3 kVA da de 8 a 15 minutos. Con un <a href=\"/categoria/baterias-ups\">banco de baterías externo</a> se puede llegar a 30 o 60 minutos. Si necesitas más potencia, mira las <a href=\"/categoria/ups/6-kva\">UPS de 6 kVA</a>.</p>",
     faqs: [
