@@ -9,6 +9,7 @@ import ProductCard from "@/components/store/ProductCard";
 import { getParentCategory } from "@/lib/catalog";
 import SeoHead from "@/components/SeoHead";
 import TrustBadges from "@/components/TrustBadges";
+import EmpresaDatos from "@/components/EmpresaDatos";
 import ctaBanner from "@/assets/cta-banner.jpg";
 import bannerTienda from "@/assets/banner-tienda.jpg";
 import bannerForzaAtlas from "@/assets/banner-forza-atlas.jpg";
@@ -486,6 +487,11 @@ export default function HomePage() {
           <p className="text-center text-xs text-muted-foreground mt-6 italic">Testimonio representativo de cliente de Netpower IT</p>
         </div>
       </section>
+
+      {/* Datos de la empresa: NIT, direccion y telefono visibles en la portada */}
+      <div className="container mx-auto px-6 pb-14">
+        <EmpresaDatos titulo="Quién le vende: Netpower IT SAS" />
+      </div>
 
       {/* Final CTA */}
       <section className="py-14 bg-surface-dark">

@@ -124,7 +124,6 @@ Disallow: /checkout
 Disallow: /mi-cuenta
 Disallow: /resultado-pago
 
-# Un solo punto de entrada: /sitemap.xml es un indice que apunta al sitemap
-# dinamico. Antes se declaraba el dinamico aqui y ademas habia un sitemap.xml
-# estatico con URLs propias, enviado por separado a Search Console.
+# Un solo sitemap: /sitemap.xml, que scripts/prerender.mjs genera en cada build.
+# La URL vieja /functions/v1/generate-sitemap redirige 301 a /sitemap.xml.
 Sitemap: https://netpowerit.co/sitemap.xml
