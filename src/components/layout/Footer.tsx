@@ -3,7 +3,11 @@ import { Mail, Phone, MapPin, Clock } from "lucide-react";
 import { categories, brands } from "@/data/store-data";
 import logoImg from "@/assets/logo-netpower-it.png";
 
-const footerCategories = categories.filter(c => c.slug !== "servidores");
+const footerCategories = [
+  ...categories.filter(c => c.slug !== "servidores").map(c => ({ id: c.id, name: c.name, path: `/categoria/${c.slug}` })),
+  // Subcategoria con mas busquedas que varias categorias ("regulador de voltaje", 14.800/mes).
+  { id: "reguladores", name: "Reguladores de Voltaje", path: "/categoria/ups/reguladores-de-voltaje" },
+];
 
 export default function Footer() {
   return (
@@ -26,7 +30,7 @@ export default function Footer() {
             <ul className="space-y-2">
               {footerCategories.map(c => (
                 <li key={c.id}>
-                  <Link to={`/categoria/${c.slug}`} className="text-sm text-surface-dark-foreground/60 hover:text-primary transition">
+                  <Link to={c.path} className="text-sm text-surface-dark-foreground/60 hover:text-primary transition">
                     {c.name}
                   </Link>
                 </li>

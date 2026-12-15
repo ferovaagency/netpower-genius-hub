@@ -4,7 +4,8 @@
 export type ReglaSubcategoria =
   | { tipo: "ups"; vaMin: number; vaMax: number; modo?: undefined }
   | { tipo: "ups"; modo: "online" | "interactiva"; vaMin?: undefined; vaMax?: undefined }
-  | { tipo: "rack" };
+  | { tipo: "rack" }
+  | { tipo: "regulador" };
 
 export type Subcategoria = {
   parent: string;
@@ -26,6 +27,7 @@ export function potenciaVA(texto: string | null | undefined): number | null;
 export function esUps(nombre: string | null | undefined): boolean;
 export function tipoUps(nombre: string | null | undefined, resumen?: string | null): "online" | "interactiva" | null;
 export function esRack(nombre: string | null | undefined): boolean;
+export function esRegulador(nombre: string | null | undefined): boolean;
 export function coincideSubcategoria(
   sub: Subcategoria,
   producto: { name?: string | null; shortDesc?: string | null; short_description?: string | null },

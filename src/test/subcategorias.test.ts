@@ -112,3 +112,17 @@ describe("datos de las subcategorias", () => {
     }
   });
 });
+
+describe("reguladores de voltaje", () => {
+  it("entran los reguladores del catalogo y quedan fuera UPS y reguladores de carga", () => {
+    expect(en("ups/reguladores-de-voltaje", "Regulador de Voltaje Forza FVR-1011 1000VA / 500W 115V 4 Tomas")).toBe(true);
+    expect(en("ups/reguladores-de-voltaje", "Regulador CDP R2C-AVR1008 1000VA/400W 8 Tomas | NetPower IT")).toBe(true);
+    expect(en("ups/reguladores-de-voltaje", "REGULADOR ELECTRONICO DE VOLTAJE REF. PROPC1000")).toBe(true);
+    expect(en("ups/reguladores-de-voltaje", "REGULADOR DE VOLTAJE WATTANA - 600VA - 300W - 8 TOMAS DE SALIDA")).toBe(true);
+    expect(en("ups/reguladores-de-voltaje", "UPS CDP R-UPR508 - 500VA - 250W - 8 SALIDAS (4 REGULADAS CON RESPALDO + 4 CON SUPRESION DE PICOS)")).toBe(false);
+    expect(en("ups/reguladores-de-voltaje", "Regulador de carga solar PWM 30A")).toBe(false);
+  });
+  it("un regulador no cae en las UPS por potencia", () => {
+    expect(en("ups/1-kva", "Regulador de Voltaje Forza FVR-1011 1000VA / 500W 115V 4 Tomas")).toBe(false);
+  });
+});
