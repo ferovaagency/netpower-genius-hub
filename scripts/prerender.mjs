@@ -30,6 +30,10 @@ const OG_IMAGE_DEFAULT = `${DOMAIN}/favicon.png`;
 const MARK_START = "<!--prerender:start-->";
 const MARK_END = "<!--prerender:end-->";
 
+// Datos publicos de la empresa. Misma fuente que src/components/EmpresaDatos.tsx,
+// para que el HTML estatico y la app digan lo mismo (tarea 5 SEO, 15 dic 2026).
+const EMPRESA = JSON.parse(readFileSync(path.join(ROOT, "src/data/empresa.json"), "utf8"));
+
 /** Deja la plantilla como recién salida de vite: sin JSON-LD inyectado ni #root lleno. */
 function normalizeTemplate(html) {
   return html
@@ -113,6 +117,35 @@ function descripcionPagina(valor, max = MAX_DESCRIPCION) {
 }
 
 /** JSON-LD embebido: `<` y `&` escapados para no cerrar el <script>. */
+/**
+ * Bloque "Datos de la empresa" del HTML estatico de inicio, contacto y nosotros.
+ * Antes /contacto y /nosotros llegaban al rastreador con un H1 y una frase, y
+ * el NIT solo aparecia en las paginas legales. La lista de clientes solo sale
+ * si empresa.json trae nombres aprobados por Netpower.
+ */
+function bloqueEmpresa(titulo = "Datos de la empresa") {
+  const e = EMPRESA;
+  const clientes = (e.clientes || []).filter(Boolean);
+  return (
+    `<section><h2>${esc(titulo)}</h2>` +
+    `<p>${esc(e.razonSocial)} es una empresa colombiana con oficina en ${esc(e.ciudad)}. Vendemos UPS, baterías, servidores, ` +
+    `infraestructura de red, licencias y energía solar a empresas de todo el país, con factura electrónica a nombre de la ` +
+    `sociedad y garantía de fabricante. Puede verificar nuestros datos antes de comprar o cotizar.</p>` +
+    `<dl>` +
+    `<dt>Razón social</dt><dd>${esc(e.razonSocial)}</dd>` +
+    `<dt>NIT</dt><dd>${esc(e.nit)}</dd>` +
+    `<dt>Dirección</dt><dd><a href="${esc(e.mapa)}" rel="noopener noreferrer">${esc(`${e.direccion}, ${e.ciudad}, ${e.pais}`)}</a></dd>` +
+    `<dt>Teléfono y WhatsApp</dt><dd><a href="tel:${esc(e.telefonoE164)}">${esc(e.telefono)}</a></dd>` +
+    `<dt>Correo</dt><dd><a href="mailto:${esc(e.email)}">${esc(e.email)}</a></dd>` +
+    `<dt>Horario</dt><dd>${esc(e.horario)}</dd>` +
+    `</dl>` +
+    (clientes.length
+      ? `<h3>Empresas que han comprado con nosotros</h3><ul>${clientes.map((c) => `<li>${esc(c)}</li>`).join("")}</ul>`
+      : "") +
+    `</section>`
+  );
+}
+
 const jsonLd = (obj) =>
   `<script type="application/ld+json">${JSON.stringify(obj)
     .replace(/</g, "\\u003c")
@@ -436,7 +469,7 @@ async function emit(route, html) {
 //    rutas acaba de escribir, asi que el sitemap no puede anunciar una URL que
 //    no exista.
 // Si falla la lectura de productos no se escribe nada y queda el
-// public/sitemap.xml, que es un indice hacia la funcion: peor, pero no vacio.
+// public/sitemap.xml, un respaldo con las paginas principales: peor, pero no vacio.
 
 const sitemap = [];
 
@@ -597,6 +630,14 @@ const STATIC_ROUTES = [
     description:
       "Contáctenos para cotizar computadores, servidores y equipos de red para su empresa en Colombia. Asesoría especializada TIC.",
     h1: "Contacto",
+    // Mismo texto que src/pages/ContactPage.tsx.
+    intro:
+      `<p>Escríbanos para cotizar UPS, servidores, equipos de red, licencias o energía solar para su empresa. Puede usar el ` +
+      `formulario, WhatsApp o correo; respondemos en menos de 1 hora hábil. Atendemos en nuestra oficina de NorthPoint, en ` +
+      `el norte de Bogotá, y despachamos a toda Colombia.</p>` +
+      `<p><a href="/cotizacion">Solicitar una cotización</a> · <a href="https://wa.me/573504609431">Escribir por WhatsApp</a></p>`,
+    empresa: true,
+    schemaType: "ContactPage",
   },
   {
     route: "/marcas",
@@ -611,6 +652,25 @@ const STATIC_ROUTES = [
     description:
       "Netpower IT es tu proveedor de confianza en tecnología TIC en Colombia. Distribuidores autorizados con garantía oficial y soporte técnico.",
     h1: "Quiénes somos",
+    // Mismo contenido que src/pages/AboutPage.tsx.
+    intro:
+      `<p>Netpower IT es una empresa colombiana especializada en tecnología TIC. Somos distribuidores autorizados de las mejores ` +
+      `marcas del mercado, ofreciendo soluciones en UPS, baterías, infraestructura de red, energía solar, servidores, licencias, ` +
+      `monitores y accesorios con garantía oficial y soporte técnico especializado.</p>` +
+      `<ul>` +
+      `<li>Distribuidores autorizados: trabajamos directamente con fabricantes para garantizar productos originales con garantía oficial.</li>` +
+      `<li>Asesoría personalizada: nuestro equipo técnico te acompaña en la selección de la solución ideal para tu proyecto.</li>` +
+      `<li>Soporte técnico: brindamos soporte post-venta con técnicos certificados en las principales marcas.</li>` +
+      `<li>Cobertura nacional: realizamos envíos a todo Colombia con transportadoras certificadas.</li>` +
+      `<li>Calidad garantizada: todos nuestros productos cuentan con garantía del fabricante y facturación electrónica.</li>` +
+      `</ul>` +
+      `<h2>Equipo directivo</h2><ul>` +
+      `<li>Ana María Osorio, CEO: lidera la estrategia comercial y operativa de Netpower IT.</li>` +
+      `<li>Gonzalo, Director de Estrategia: define el portafolio y las alianzas con fabricantes.</li>` +
+      `</ul>` +
+      `<p><a href="/marcas">Ver las marcas que distribuimos</a> · <a href="/contacto">Contacto</a> · <a href="/cotizacion">Solicitar cotización</a></p>`,
+    empresa: true,
+    schemaType: "AboutPage",
   },
   {
     route: "/blog",
@@ -700,9 +760,25 @@ async function main() {
   const heroPreload = preloadHero();
   for (const s of STATIC_ROUTES) {
     const canonical = s.route === "/" ? DOMAIN : `${DOMAIN}${s.route}`;
-    const body = `<main><h1>${esc(s.h1)}</h1><p>${esc(s.description)}</p></main>`;
+    const body =
+      `<main><h1>${esc(s.h1)}</h1><p>${esc(s.description)}</p>` +
+      (s.intro || "") +
+      (s.empresa ? bloqueEmpresa() : "") +
+      `</main>`;
+    // ContactPage / AboutPage apuntan a la Organization de index.html, que ya
+    // lleva razon social, NIT, direccion y telefono.
+    const schemas = s.schemaType
+      ? [{
+          "@context": "https://schema.org",
+          "@type": s.schemaType,
+          "@id": `${canonical}#page`,
+          name: s.title,
+          url: canonical,
+          mainEntity: { "@id": `${DOMAIN}/#organization` },
+        }]
+      : undefined;
     let head = applyHead(template, {
-      title: s.title, description: s.description, canonical,
+      title: s.title, description: s.description, canonical, schemas,
     });
     // Solo la home: es la unica ruta cuyo LCP es el slider.
     if (s.route === "/" && heroPreload) {
@@ -1027,6 +1103,7 @@ async function main() {
             .map((b) => `<li><a href="/blog/${esc(b.slug)}">${esc(b.h1)}</a></li>`).join("") +
           `</ul><p><a href="/blog">Ver todos los artículos del blog</a></p>`
         : "") +
+      bloqueEmpresa("Quién le vende: Netpower IT SAS") +
       `<p><a href="/tienda">Ver toda la tienda</a> · <a href="/cotizacion">Cotizar un proyecto</a> · <a href="/contacto">Contacto</a></p>` +
       `</main>`;
 
