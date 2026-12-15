@@ -21,6 +21,7 @@ import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { execSync } from "node:child_process";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { SUBCATEGORIAS, coincideSubcategoria, rutaSubcategoria } from "../src/lib/subcategorias.js";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const DIST = path.join(ROOT, "dist");
@@ -276,7 +277,7 @@ function disponibilidad(stock) {
   return Number(stock) > 0 ? "https://schema.org/InStock" : "https://schema.org/OutOfStock";
 }
 
-function productBody(p, cat, brand, relacionados = []) {
+function productBody(p, cat, brand, relacionados = [], subs = []) {
   const brandName = brand?.name;
   const price = Number(p.sale_price ?? p.price ?? 0);
   const desc = stripTags(p.description || p.short_description || "");
@@ -311,7 +312,7 @@ function productBody(p, cat, brand, relacionados = []) {
         }).join("") +
         `</ul>`
       : "",
-    enlacesDeSalida(cat, brand),
+    enlacesDeSalida(cat, brand, subs),
     `<p><a href="/cotizacion">Solicitar cotización</a></p></main>`,
   ].join("");
 }
@@ -347,11 +348,14 @@ const porVitrina = (lista) => [...lista].sort((a, b) => vitrina(b) - vitrina(a))
 
 let categoriasPorSlug = new Map();
 
-function enlacesDeSalida(cat, brand) {
+function enlacesDeSalida(cat, brand, subs = []) {
   const vecinas = (cat ? CATEGORIAS_VECINAS[cat.slug] || [] : [])
     .map((s) => categoriasPorSlug.get(s))
     .filter(Boolean);
   const items = [
+    // Subcategorias del producto primero (UPS 3 kVA, UPS online...): son las
+    // paginas que pelean las busquedas de compra, y cada ficha les pasa enlace.
+    ...subs.map((s) => `<li><a href="${esc(rutaSubcategoria(s))}">Más ${esc(s.name)}</a></li>`),
     cat ? `<li><a href="/categoria/${esc(cat.slug)}">Más ${esc(cat.name)}</a></li>` : "",
     brand?.slug ? `<li><a href="/marcas/${esc(brand.slug)}">Todo ${esc(brand.name)} en Colombia</a></li>` : "",
     ...vecinas.map((v) => `<li><a href="/categoria/${esc(v.slug)}">${esc(v.name)}</a></li>`),
@@ -818,6 +822,27 @@ async function main() {
   refrescarLastmod("/marcas", products.map((p) => p.updated_at));
   written++;
 
+  // Subcategorias (src/lib/subcategorias.js): filtros por nombre sobre todo el
+  // catalogo activo. Se calculan antes de las categorias para enlazarlas desde
+  // su categoria madre solo si tienen productos.
+  const productosDeSub = new Map(
+    SUBCATEGORIAS.map((s) => [s, porVitrina(products.filter((p) => coincideSubcategoria(s, p)))]),
+  );
+  const subsConProductos = (parentSlug) =>
+    SUBCATEGORIAS.filter((s) => s.parent === parentSlug && productosDeSub.get(s).length > 0);
+  const enlacesDeSubcategorias = (parentSlug, actual) => {
+    const subs = subsConProductos(parentSlug).filter((s) => s !== actual);
+    if (!subs.length) return "";
+    const grupos = [...new Set(subs.map((s) => s.grupo))];
+    return grupos
+      .map((g) =>
+        `<h2>${esc(actual ? `Otras opciones ${g.toLowerCase()}` : `Comprar ${g.toLowerCase()}`)}</h2><ul>` +
+        subs.filter((s) => s.grupo === g)
+          .map((s) => `<li><a href="${esc(rutaSubcategoria(s))}">${esc(s.h1)}</a></li>`).join("") +
+        `</ul>`)
+      .join("");
+  };
+
   const categoriasSeo = await readCategoriasSeo();
   for (const c of categories) {
     const inCat = products.filter((p) => catById.get(p.category)?.id === c.id);
@@ -856,8 +881,68 @@ async function main() {
           ],
         },
       }],
-    }), listBody(c.name, description, inCat, categoriaSeoBody(seo) + enlacesDeListado(c.slug))));
+    }), listBody(c.name, description, inCat, enlacesDeSubcategorias(c.slug) + categoriaSeoBody(seo) + enlacesDeListado(c.slug))));
     if (inCat.length > 0) anunciar(`/categoria/${c.slug}`, FECHA_CODIGO, inCat.map((p) => p.updated_at));
+    written++;
+  }
+
+  // 2.a Subcategorias: /categoria/ups/3-kva, /categoria/ups/online,
+  //     /categoria/infraestructura-tic/gabinetes-rack... Se emiten todas para
+  //     que la ruta nunca de 404 en un build, pero solo se anuncian en el
+  //     sitemap las que tienen productos; una vacia lleva noindex.
+  for (const s of SUBCATEGORIAS) {
+    const parent = categoriasPorSlug.get(s.parent);
+    const lista = productosDeSub.get(s);
+    const route = rutaSubcategoria(s);
+    const url = `${DOMAIN}${route}`;
+    const faqSchema = s.faqs.length
+      ? [{
+          "@context": "https://schema.org",
+          "@type": "FAQPage",
+          "@id": `${url}#faq`,
+          mainEntity: s.faqs.map((f) => ({
+            "@type": "Question",
+            name: f.question,
+            acceptedAnswer: { "@type": "Answer", text: f.answer },
+          })),
+        }]
+      : [];
+    let html = applyHead(template, {
+      title: s.metaTitle,
+      description: s.metaDescription,
+      canonical: url,
+      schemas: [...faqSchema, {
+        "@context": "https://schema.org",
+        "@type": "CollectionPage",
+        "@id": `${url}#page`,
+        name: s.metaTitle,
+        description: s.metaDescription,
+        url,
+        isPartOf: { "@id": `${DOMAIN}/#website` },
+        breadcrumb: {
+          "@type": "BreadcrumbList",
+          itemListElement: [
+            { "@type": "ListItem", position: 1, name: "Inicio", item: DOMAIN },
+            { "@type": "ListItem", position: 2, name: "Tienda", item: `${DOMAIN}/tienda` },
+            ...(parent ? [{ "@type": "ListItem", position: 3, name: parent.name, item: `${DOMAIN}/categoria/${parent.slug}` }] : []),
+            { "@type": "ListItem", position: parent ? 4 : 3, name: s.name, item: url },
+          ],
+        },
+      }],
+    });
+    if (lista.length === 0) {
+      html = html.replace("</head>", '<meta name="robots" content="noindex, follow" data-rh="true">\n</head>');
+    }
+    const volver = parent
+      ? `<p><a href="/categoria/${esc(parent.slug)}">Ver todo ${esc(parent.name)}</a></p>`
+      : "";
+    await emit(route, applyBody(html, listBody(
+      s.h1,
+      s.intro,
+      lista,
+      volver + enlacesDeSubcategorias(s.parent, s) + categoriaSeoBody(s) + enlacesDeListado(s.parent),
+    )));
+    if (lista.length > 0) anunciar(route, FECHA_CODIGO, lista.map((p) => p.updated_at));
     written++;
   }
 
@@ -1011,7 +1096,7 @@ async function main() {
     const html = applyBody(applyHead(template, {
       title, description, canonical: url, ogType: "product", ogImage: image,
       schemas: [productSchema, breadcrumb],
-    }), productBody(p, cat, brand, relacionadosDe(p, cat)));
+    }), productBody(p, cat, brand, relacionadosDe(p, cat), SUBCATEGORIAS.filter((s) => coincideSubcategoria(s, p))));
     await emit(`/producto/${p.slug}`, anunciable
       ? html
       : html.replace("</head>", '<meta name="robots" content="noindex, follow" data-rh="true">\n</head>'));

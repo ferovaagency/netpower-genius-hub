@@ -263,6 +263,7 @@
 
     { "src": "/producto/[^/]+", "dest": "/index.html" },
     { "src": "/categoria/[^/]+", "dest": "/index.html" },
+    { "src": "/categoria/(ups|infraestructura-tic)/[^/]+", "dest": "/index.html" },
     { "src": "/blog/[^/]+", "dest": "/index.html" },
 
     { "src": "/(.*)", "status": 404, "dest": "/404.html" }
