@@ -21,6 +21,7 @@ import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { execSync } from "node:child_process";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { SUBCATEGORIAS, coincideSubcategoria, rutaSubcategoria } from "../src/lib/subcategorias.js";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const DIST = path.join(ROOT, "dist");
@@ -28,6 +29,10 @@ const DOMAIN = "https://netpowerit.co";
 const OG_IMAGE_DEFAULT = `${DOMAIN}/favicon.png`;
 const MARK_START = "<!--prerender:start-->";
 const MARK_END = "<!--prerender:end-->";
+
+// Datos publicos de la empresa. Misma fuente que src/components/EmpresaDatos.tsx,
+// para que el HTML estatico y la app digan lo mismo (tarea 5 SEO, 15 dic 2026).
+const EMPRESA = JSON.parse(readFileSync(path.join(ROOT, "src/data/empresa.json"), "utf8"));
 
 /** Deja la plantilla como recién salida de vite: sin JSON-LD inyectado ni #root lleno. */
 function normalizeTemplate(html) {
@@ -112,6 +117,35 @@ function descripcionPagina(valor, max = MAX_DESCRIPCION) {
 }
 
 /** JSON-LD embebido: `<` y `&` escapados para no cerrar el <script>. */
+/**
+ * Bloque "Datos de la empresa" del HTML estatico de inicio, contacto y nosotros.
+ * Antes /contacto y /nosotros llegaban al rastreador con un H1 y una frase, y
+ * el NIT solo aparecia en las paginas legales. La lista de clientes solo sale
+ * si empresa.json trae nombres aprobados por Netpower.
+ */
+function bloqueEmpresa(titulo = "Datos de la empresa") {
+  const e = EMPRESA;
+  const clientes = (e.clientes || []).filter(Boolean);
+  return (
+    `<section><h2>${esc(titulo)}</h2>` +
+    `<p>${esc(e.razonSocial)} es una empresa colombiana con oficina en ${esc(e.ciudad)}. Vendemos UPS, baterías, servidores, ` +
+    `infraestructura de red, licencias y energía solar a empresas de todo el país, con factura electrónica a nombre de la ` +
+    `sociedad y garantía de fabricante. Puede verificar nuestros datos antes de comprar o cotizar.</p>` +
+    `<dl>` +
+    `<dt>Razón social</dt><dd>${esc(e.razonSocial)}</dd>` +
+    `<dt>NIT</dt><dd>${esc(e.nit)}</dd>` +
+    `<dt>Dirección</dt><dd><a href="${esc(e.mapa)}" rel="noopener noreferrer">${esc(`${e.direccion}, ${e.ciudad}, ${e.pais}`)}</a></dd>` +
+    `<dt>Teléfono y WhatsApp</dt><dd><a href="tel:${esc(e.telefonoE164)}">${esc(e.telefono)}</a></dd>` +
+    `<dt>Correo</dt><dd><a href="mailto:${esc(e.email)}">${esc(e.email)}</a></dd>` +
+    `<dt>Horario</dt><dd>${esc(e.horario)}</dd>` +
+    `</dl>` +
+    (clientes.length
+      ? `<h3>Empresas que han comprado con nosotros</h3><ul>${clientes.map((c) => `<li>${esc(c)}</li>`).join("")}</ul>`
+      : "") +
+    `</section>`
+  );
+}
+
 const jsonLd = (obj) =>
   `<script type="application/ld+json">${JSON.stringify(obj)
     .replace(/</g, "\\u003c")
@@ -185,25 +219,17 @@ async function readStoreData() {
         slug: field(l, "slug"),
         name: field(l, "name"),
         description: field(l, "description"),
-        parentSlug: field(l, "parentSlug"),
-        nombre: field(l, "nombre"),
-        referencia: field(l, "referencia"),
-        excluir: field(l, "excluir"),
       }));
   };
 
-  return {
-    categories: parseBlock("categories"),
-    brands: parseBlock("brands"),
-    subcategories: parseBlock("subcategories"),
-  };
+  return { categories: parseBlock("categories"), brands: parseBlock("brands") };
 }
 
 // ─── productos desde Supabase ────────────────────────────────────────────────
 
 const PRODUCT_COLUMNS = [
   "slug", "name", "description", "short_description", "price", "sale_price",
-  "sku", "mpn", "stock", "images", "category", "brand", "meta_title", "meta_description",
+  "sku", "stock", "images", "category", "brand", "meta_title", "meta_description",
   "updated_at", "featured",
 ].join(",");
 
@@ -284,7 +310,7 @@ function disponibilidad(stock) {
   return Number(stock) > 0 ? "https://schema.org/InStock" : "https://schema.org/OutOfStock";
 }
 
-function productBody(p, cat, brand, relacionados = []) {
+function productBody(p, cat, brand, relacionados = [], subs = []) {
   const brandName = brand?.name;
   const price = Number(p.sale_price ?? p.price ?? 0);
   const desc = stripTags(p.description || p.short_description || "");
@@ -319,7 +345,7 @@ function productBody(p, cat, brand, relacionados = []) {
         }).join("") +
         `</ul>`
       : "",
-    enlacesDeSalida(cat, brand, p),
+    enlacesDeSalida(cat, brand, subs),
     `<p><a href="/cotizacion">Solicitar cotización</a></p></main>`,
   ].join("");
 }
@@ -354,25 +380,15 @@ function vitrina(p) {
 const porVitrina = (lista) => [...lista].sort((a, b) => vitrina(b) - vitrina(a));
 
 let categoriasPorSlug = new Map();
-let subcategoriasLista = [];
 
-/** Subcategoria con URL propia (src/data/store-data.ts, `subcategories`).
- *  Igual a enSubcategoria() de src/lib/subcategorias.ts: si cambia, actualizar los dos. */
-function enSubcategoria(p, sub) {
-  const nombre = String(p.name || "").trim();
-  if (sub.excluir && new RegExp(sub.excluir, "i").test(nombre)) return false;
-  if (sub.nombre && new RegExp(sub.nombre, "i").test(nombre)) return true;
-  const ref = String(p.mpn || p.sku || "").trim();
-  return Boolean(sub.referencia && ref && new RegExp(sub.referencia, "i").test(ref));
-}
-
-function enlacesDeSalida(cat, brand, p) {
-  const subs = p ? subcategoriasLista.filter((s) => enSubcategoria(p, s)) : [];
+function enlacesDeSalida(cat, brand, subs = []) {
   const vecinas = (cat ? CATEGORIAS_VECINAS[cat.slug] || [] : [])
     .map((s) => categoriasPorSlug.get(s))
     .filter(Boolean);
   const items = [
-    ...subs.map((s) => `<li><a href="/categoria/${esc(s.slug)}">Más ${esc(s.name.toLowerCase())}</a></li>`),
+    // Subcategorias del producto primero (UPS 3 kVA, UPS online...): son las
+    // paginas que pelean las busquedas de compra, y cada ficha les pasa enlace.
+    ...subs.map((s) => `<li><a href="${esc(rutaSubcategoria(s))}">Más ${esc(s.name)}</a></li>`),
     cat ? `<li><a href="/categoria/${esc(cat.slug)}">Más ${esc(cat.name)}</a></li>` : "",
     brand?.slug ? `<li><a href="/marcas/${esc(brand.slug)}">Todo ${esc(brand.name)} en Colombia</a></li>` : "",
     ...vecinas.map((v) => `<li><a href="/categoria/${esc(v.slug)}">${esc(v.name)}</a></li>`),
@@ -453,7 +469,7 @@ async function emit(route, html) {
 //    rutas acaba de escribir, asi que el sitemap no puede anunciar una URL que
 //    no exista.
 // Si falla la lectura de productos no se escribe nada y queda el
-// public/sitemap.xml, que es un indice hacia la funcion: peor, pero no vacio.
+// public/sitemap.xml, un respaldo con las paginas principales: peor, pero no vacio.
 
 const sitemap = [];
 
@@ -614,6 +630,14 @@ const STATIC_ROUTES = [
     description:
       "Contáctenos para cotizar computadores, servidores y equipos de red para su empresa en Colombia. Asesoría especializada TIC.",
     h1: "Contacto",
+    // Mismo texto que src/pages/ContactPage.tsx.
+    intro:
+      `<p>Escríbanos para cotizar UPS, servidores, equipos de red, licencias o energía solar para su empresa. Puede usar el ` +
+      `formulario, WhatsApp o correo; respondemos en menos de 1 hora hábil. Atendemos en nuestra oficina de NorthPoint, en ` +
+      `el norte de Bogotá, y despachamos a toda Colombia.</p>` +
+      `<p><a href="/cotizacion">Solicitar una cotización</a> · <a href="https://wa.me/573504609431">Escribir por WhatsApp</a></p>`,
+    empresa: true,
+    schemaType: "ContactPage",
   },
   {
     route: "/marcas",
@@ -628,6 +652,25 @@ const STATIC_ROUTES = [
     description:
       "Netpower IT es tu proveedor de confianza en tecnología TIC en Colombia. Distribuidores autorizados con garantía oficial y soporte técnico.",
     h1: "Quiénes somos",
+    // Mismo contenido que src/pages/AboutPage.tsx.
+    intro:
+      `<p>Netpower IT es una empresa colombiana especializada en tecnología TIC. Somos distribuidores autorizados de las mejores ` +
+      `marcas del mercado, ofreciendo soluciones en UPS, baterías, infraestructura de red, energía solar, servidores, licencias, ` +
+      `monitores y accesorios con garantía oficial y soporte técnico especializado.</p>` +
+      `<ul>` +
+      `<li>Distribuidores autorizados: trabajamos directamente con fabricantes para garantizar productos originales con garantía oficial.</li>` +
+      `<li>Asesoría personalizada: nuestro equipo técnico te acompaña en la selección de la solución ideal para tu proyecto.</li>` +
+      `<li>Soporte técnico: brindamos soporte post-venta con técnicos certificados en las principales marcas.</li>` +
+      `<li>Cobertura nacional: realizamos envíos a todo Colombia con transportadoras certificadas.</li>` +
+      `<li>Calidad garantizada: todos nuestros productos cuentan con garantía del fabricante y facturación electrónica.</li>` +
+      `</ul>` +
+      `<h2>Equipo directivo</h2><ul>` +
+      `<li>Ana María Osorio, CEO: lidera la estrategia comercial y operativa de Netpower IT.</li>` +
+      `<li>Gonzalo, Director de Estrategia: define el portafolio y las alianzas con fabricantes.</li>` +
+      `</ul>` +
+      `<p><a href="/marcas">Ver las marcas que distribuimos</a> · <a href="/contacto">Contacto</a> · <a href="/cotizacion">Solicitar cotización</a></p>`,
+    empresa: true,
+    schemaType: "AboutPage",
   },
   {
     route: "/blog",
@@ -659,7 +702,7 @@ async function main() {
     process.exit(1);
   }
   const template = normalizeTemplate(await readFile(path.join(DIST, "index.html"), "utf8"));
-  const { categories, brands, subcategories } = await readStoreData();
+  const { categories, brands } = await readStoreData();
 
   // La base guarda la marca y la categoria unas veces por id ("27") y otras por
   // nombre ("Forza", "UPS y Accesorios"). Medido el 29 sep 2026: 612 de 613
@@ -717,9 +760,25 @@ async function main() {
   const heroPreload = preloadHero();
   for (const s of STATIC_ROUTES) {
     const canonical = s.route === "/" ? DOMAIN : `${DOMAIN}${s.route}`;
-    const body = `<main><h1>${esc(s.h1)}</h1><p>${esc(s.description)}</p></main>`;
+    const body =
+      `<main><h1>${esc(s.h1)}</h1><p>${esc(s.description)}</p>` +
+      (s.intro || "") +
+      (s.empresa ? bloqueEmpresa() : "") +
+      `</main>`;
+    // ContactPage / AboutPage apuntan a la Organization de index.html, que ya
+    // lleva razon social, NIT, direccion y telefono.
+    const schemas = s.schemaType
+      ? [{
+          "@context": "https://schema.org",
+          "@type": s.schemaType,
+          "@id": `${canonical}#page`,
+          name: s.title,
+          url: canonical,
+          mainEntity: { "@id": `${DOMAIN}/#organization` },
+        }]
+      : undefined;
     let head = applyHead(template, {
-      title: s.title, description: s.description, canonical,
+      title: s.title, description: s.description, canonical, schemas,
     });
     // Solo la home: es la unica ruta cuyo LCP es el slider.
     if (s.route === "/" && heroPreload) {
@@ -750,17 +809,6 @@ async function main() {
 
   // Indices para el enlazado interno (ver "enlazado interno" arriba).
   categoriasPorSlug = new Map(categories.map((c) => [c.slug, c]));
-  subcategoriasLista = subcategories;
-  const productosDeSub = (sub) => products.filter((p) => enSubcategoria(p, sub));
-  /** Enlaces a las subcategorias de una categoria (solo las que tienen productos). */
-  const enlacesASubcategorias = (slugPadre) => {
-    const subs = subcategories.filter((s) => s.parentSlug === slugPadre && productosDeSub(s).length > 0);
-    return subs.length
-      ? `<h2>Subcategorías</h2><ul>` +
-          subs.map((s) => `<li><a href="/categoria/${esc(s.slug)}">${esc(s.name)}</a></li>`).join("") +
-          `</ul>`
-      : "";
-  };
   const porCategoria = new Map();
   for (const p of products) {
     const c = catById.get(p.category);
@@ -821,9 +869,6 @@ async function main() {
     return (
       `<h2>Otras categorías</h2><ul>` +
       cats.map((c) => `<li><a href="/categoria/${esc(c.slug)}">${esc(c.name)}</a></li>`).join("") +
-      subcategoriasLista
-        .filter((sc) => sc.slug !== slugActual && productosDeSub(sc).length > 0)
-        .map((sc) => `<li><a href="/categoria/${esc(sc.slug)}">${esc(sc.name)}</a></li>`).join("") +
       `</ul><h2>Marcas</h2><ul>` +
       marcasTop.map((b) => `<li><a href="/marcas/${esc(b.slug)}">${esc(b.name)}</a></li>`).join("") +
       `</ul>`
@@ -852,6 +897,27 @@ async function main() {
   refrescarLastmod("/", products.map((p) => p.updated_at));
   refrescarLastmod("/marcas", products.map((p) => p.updated_at));
   written++;
+
+  // Subcategorias (src/lib/subcategorias.js): filtros por nombre sobre todo el
+  // catalogo activo. Se calculan antes de las categorias para enlazarlas desde
+  // su categoria madre solo si tienen productos.
+  const productosDeSub = new Map(
+    SUBCATEGORIAS.map((s) => [s, porVitrina(products.filter((p) => coincideSubcategoria(s, p)))]),
+  );
+  const subsConProductos = (parentSlug) =>
+    SUBCATEGORIAS.filter((s) => s.parent === parentSlug && productosDeSub.get(s).length > 0);
+  const enlacesDeSubcategorias = (parentSlug, actual) => {
+    const subs = subsConProductos(parentSlug).filter((s) => s !== actual);
+    if (!subs.length) return "";
+    const grupos = [...new Set(subs.map((s) => s.grupo))];
+    return grupos
+      .map((g) =>
+        `<h2>${esc(actual ? `Otras opciones ${g.toLowerCase()}` : `Comprar ${g.toLowerCase()}`)}</h2><ul>` +
+        subs.filter((s) => s.grupo === g)
+          .map((s) => `<li><a href="${esc(rutaSubcategoria(s))}">${esc(s.h1)}</a></li>`).join("") +
+        `</ul>`)
+      .join("");
+  };
 
   const categoriasSeo = await readCategoriasSeo();
   for (const c of categories) {
@@ -891,55 +957,42 @@ async function main() {
           ],
         },
       }],
-    }), listBody(c.name, description, inCat, enlacesASubcategorias(c.slug) + categoriaSeoBody(seo) + enlacesDeListado(c.slug))));
+    }), listBody(c.name, description, inCat, enlacesDeSubcategorias(c.slug) + categoriaSeoBody(seo) + enlacesDeListado(c.slug))));
     if (inCat.length > 0) anunciar(`/categoria/${c.slug}`, FECHA_CODIGO, inCat.map((p) => p.updated_at));
     written++;
   }
 
-  // 2.a' Subcategorias (/categoria/reguladores-de-voltaje). Misma pagina que una
-  //      categoria, con el padre en el breadcrumb. Solo se anuncia si tiene
-  //      productos; si queda vacia se emite igual (la app la sirve) con noindex.
-  for (const sub of subcategories) {
-    const padre = categoriasPorSlug.get(sub.parentSlug);
-    const inSub = productosDeSub(sub);
-    const url = `${DOMAIN}/categoria/${sub.slug}`;
-    const seo = categoriasSeo[sub.slug];
-    const title = seo?.metaTitle || `${sub.name} | Netpower IT`;
-    const description = seo?.metaDescription || `${sub.description}. Envío a toda Colombia con Netpower IT.`;
-    const faqSchema = seo?.faqs?.length
+  // 2.a Subcategorias: /categoria/ups/3-kva, /categoria/ups/online,
+  //     /categoria/infraestructura-tic/gabinetes-rack... Se emiten todas para
+  //     que la ruta nunca de 404 en un build, pero solo se anuncian en el
+  //     sitemap las que tienen productos; una vacia lleva noindex.
+  for (const s of SUBCATEGORIAS) {
+    const parent = categoriasPorSlug.get(s.parent);
+    const lista = productosDeSub.get(s);
+    const route = rutaSubcategoria(s);
+    const url = `${DOMAIN}${route}`;
+    const faqSchema = s.faqs.length
       ? [{
           "@context": "https://schema.org",
           "@type": "FAQPage",
           "@id": `${url}#faq`,
-          mainEntity: seo.faqs.map((f) => ({
+          mainEntity: s.faqs.map((f) => ({
             "@type": "Question",
             name: f.question,
             acceptedAnswer: { "@type": "Answer", text: f.answer },
           })),
         }]
       : [];
-    const itemList = inSub.length
-      ? [{
-          "@context": "https://schema.org",
-          "@type": "ItemList",
-          "@id": `${url}#productos`,
-          numberOfItems: inSub.length,
-          itemListElement: porVitrina(inSub).slice(0, 50).map((p, i) => ({
-            "@type": "ListItem",
-            position: i + 1,
-            url: `${DOMAIN}/producto/${p.slug}`,
-            name: p.name,
-          })),
-        }]
-      : [];
-    let html = applyBody(applyHead(template, {
-      title, description, canonical: url,
-      schemas: [...faqSchema, ...itemList, {
+    let html = applyHead(template, {
+      title: s.metaTitle,
+      description: s.metaDescription,
+      canonical: url,
+      schemas: [...faqSchema, {
         "@context": "https://schema.org",
         "@type": "CollectionPage",
         "@id": `${url}#page`,
-        name: title,
-        description,
+        name: s.metaTitle,
+        description: s.metaDescription,
         url,
         isPartOf: { "@id": `${DOMAIN}/#website` },
         breadcrumb: {
@@ -947,19 +1000,25 @@ async function main() {
           itemListElement: [
             { "@type": "ListItem", position: 1, name: "Inicio", item: DOMAIN },
             { "@type": "ListItem", position: 2, name: "Tienda", item: `${DOMAIN}/tienda` },
-            ...(padre ? [{ "@type": "ListItem", position: 3, name: padre.name, item: `${DOMAIN}/categoria/${padre.slug}` }] : []),
-            { "@type": "ListItem", position: padre ? 4 : 3, name: sub.name, item: url },
+            ...(parent ? [{ "@type": "ListItem", position: 3, name: parent.name, item: `${DOMAIN}/categoria/${parent.slug}` }] : []),
+            { "@type": "ListItem", position: parent ? 4 : 3, name: s.name, item: url },
           ],
         },
       }],
-    }), listBody(sub.name, description, inSub, categoriaSeoBody(seo) + enlacesDeListado(sub.parentSlug)));
-    if (inSub.length === 0) {
+    });
+    if (lista.length === 0) {
       html = html.replace("</head>", '<meta name="robots" content="noindex, follow" data-rh="true">\n</head>');
     }
-    await emit(`/categoria/${sub.slug}`, html);
-    if (inSub.length > 0) anunciar(`/categoria/${sub.slug}`, FECHA_CODIGO, inSub.map((p) => p.updated_at));
-    console.log(`[prerender] subcategoria ${sub.slug}: ${inSub.length} productos (${inSub.filter(fichaAnunciable).length} indexables)`);
-    for (const p of inSub) console.log(`[prerender]   ${fichaAnunciable(p) ? "index  " : "noindex"} ${p.slug} | ${p.name}`);
+    const volver = parent
+      ? `<p><a href="/categoria/${esc(parent.slug)}">Ver todo ${esc(parent.name)}</a></p>`
+      : "";
+    await emit(route, applyBody(html, listBody(
+      s.h1,
+      s.intro,
+      lista,
+      volver + enlacesDeSubcategorias(s.parent, s) + categoriaSeoBody(s) + enlacesDeListado(s.parent),
+    )));
+    if (lista.length > 0) anunciar(route, FECHA_CODIGO, lista.map((p) => p.updated_at));
     written++;
   }
 
@@ -1044,6 +1103,7 @@ async function main() {
             .map((b) => `<li><a href="/blog/${esc(b.slug)}">${esc(b.h1)}</a></li>`).join("") +
           `</ul><p><a href="/blog">Ver todos los artículos del blog</a></p>`
         : "") +
+      bloqueEmpresa("Quién le vende: Netpower IT SAS") +
       `<p><a href="/tienda">Ver toda la tienda</a> · <a href="/cotizacion">Cotizar un proyecto</a> · <a href="/contacto">Contacto</a></p>` +
       `</main>`;
 
@@ -1113,7 +1173,7 @@ async function main() {
     const html = applyBody(applyHead(template, {
       title, description, canonical: url, ogType: "product", ogImage: image,
       schemas: [productSchema, breadcrumb],
-    }), productBody(p, cat, brand, relacionadosDe(p, cat)));
+    }), productBody(p, cat, brand, relacionadosDe(p, cat), SUBCATEGORIAS.filter((s) => coincideSubcategoria(s, p))));
     await emit(`/producto/${p.slug}`, anunciable
       ? html
       : html.replace("</head>", '<meta name="robots" content="noindex, follow" data-rh="true">\n</head>'));

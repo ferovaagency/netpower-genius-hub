@@ -244,6 +244,8 @@
     { "src": "/producto/tp-link-tapo-c211$", "status": 302, "headers": { "Location": "/categoria/accesorios" } },
     { "src": "/producto/tp-link-tapo-c310-exteriores$", "status": 302, "headers": { "Location": "/categoria/accesorios" } },
 
+    { "src": "/functions/v1/generate-sitemap", "status": 301, "headers": { "Location": "/sitemap.xml" } },
+
     {
       "src": "/functions/v1/(.*)",
       "dest": "https://uyqroiydexhdazxzrypd.supabase.co/functions/v1/$1"
@@ -263,6 +265,7 @@
 
     { "src": "/producto/[^/]+", "dest": "/index.html" },
     { "src": "/categoria/[^/]+", "dest": "/index.html" },
+    { "src": "/categoria/(ups|infraestructura-tic)/[^/]+", "dest": "/index.html" },
     { "src": "/blog/[^/]+", "dest": "/index.html" },
 
     { "src": "/(.*)", "status": 404, "dest": "/404.html" }

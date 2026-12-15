@@ -30,30 +30,6 @@ export const CATEGORIAS_SEO: Record<string, CategoriaSeo> = {
       { "question": "¿Qué UPS necesito para un servidor?", "answer": "Una UPS online de doble conversión, porque entrega onda senoidal pura sin tiempo de transferencia. Para un servidor con su switch, una de 1 a 3 kVA suele ser suficiente; escríbenos con la carga y te recomendamos la capacidad exacta." }
     ]
   },
-  "reguladores-de-voltaje": {
-    "keyword": "regulador de voltaje (14.800) · regulador de voltaje para nevera (1.900) · regulador de voltaje para pc (390) · regulador de voltaje para tv (320) · regulador de voltaje precio (210) · regulador de voltaje forza (210) · Ubersuggest Colombia, 15 dic 2026",
-    "metaTitle": "Reguladores de Voltaje para PC, TV y Nevera | Netpower IT",
-    "metaDescription": "Reguladores de voltaje Forza, CDP, Powest y Wattana de 600 a 3.600 VA para computador, oficina, televisor y electrodomésticos. Envío a toda Colombia.",
-    "html": "<h2>Qué hace un regulador de voltaje</h2><p>La energía que llega al enchufe no siempre está en 120 voltios: sube, baja y trae picos cuando cae un rayo o vuelve la luz después de un corte. Un <strong>regulador de voltaje</strong> corrige esas subidas y bajones de forma automática y entrega a tus equipos un voltaje estable, así duran más y no se reinician ni se queman las fuentes de poder.</p><h3>Regulador de voltaje o UPS</h3><p>El regulador estabiliza el voltaje, pero no tiene batería: si se va la luz, el equipo se apaga. Una <a href=\"/categoria/ups\">UPS</a> hace lo mismo y además mantiene el equipo encendido durante el corte. Si lo que te preocupa son los bajones y picos de la red, basta un regulador; si no puedes perder lo que estás haciendo cuando se va la luz, necesitas una UPS.</p><h3>Qué capacidad necesito</h3><ul><li><strong>Computador de oficina con monitor:</strong> un regulador de 1.000 VA, como el <a href=\"/producto/forza-fvr-1011usb-volt-reg\">Forza FVR-1011</a> o el <a href=\"/producto/regulador-voltaje-escritorio-c\">CDP R2C-AVR1008</a>.</li><li><strong>Televisor, consola o equipo de sonido:</strong> de 1.000 a 1.200 VA.</li><li><strong>Varios equipos de un puesto de trabajo o electrodomésticos:</strong> de 2.000 a 3.600 VA, como el <a href=\"/producto/forza-avr-fvr-2201-2200va\">Forza FVR-2201</a> o el <a href=\"/producto/regulador-voltaje-wattana-2000\">Wattana de 2.000 VA</a>.</li></ul><p>Suma los vatios de lo que vas a conectar y elige un regulador con margen. Los equipos con motor o compresor, como neveras y aires acondicionados, consumen varias veces su potencia normal en el arranque; para ellos conviene sobredimensionar y consultarnos con la potencia que dice la placa del equipo.</p><h3>Tomas reguladas y tomas con supresión</h3><p>Muchos reguladores traen 8 tomas: unas reguladas, para el computador y el monitor, y otras solo con supresión de picos, para impresoras y cargadores. La impresora láser no debe ir en una toma regulada: su consumo al calentar es muy alto.</p><p>Manejamos reguladores <a href=\"/marcas/forza\">Forza</a>, <a href=\"/marcas/cdp\">CDP</a>, <a href=\"/marcas/powest\">Powest</a> y <a href=\"/marcas/wattana\">Wattana</a>. Si necesitas respaldo durante los cortes, mira las <a href=\"/categoria/ups\">UPS</a> y sus <a href=\"/categoria/baterias-ups\">baterías</a>.</p>",
-    "faqs": [
-      {
-        "question": "¿Cuál es la diferencia entre un regulador de voltaje y una UPS?",
-        "answer": "El regulador corrige subidas y bajones de voltaje, pero no tiene batería: si se va la luz, el equipo se apaga. La UPS regula y además mantiene el equipo encendido durante el corte."
-      },
-      {
-        "question": "¿Qué regulador de voltaje necesito para un computador?",
-        "answer": "Para un computador de escritorio con su monitor, un regulador de 1.000 VA es suficiente. Si vas a conectar también un televisor, parlantes u otro equipo, sube a 2.000 VA."
-      },
-      {
-        "question": "¿Sirve un regulador de voltaje para una nevera?",
-        "answer": "Sí, siempre que tenga la capacidad suficiente para el arranque del compresor, que consume varias veces la potencia normal de la nevera. Escríbenos con la potencia de la placa de tu nevera y te decimos qué regulador le sirve."
-      },
-      {
-        "question": "¿Puedo conectar una impresora láser al regulador?",
-        "answer": "No en una toma regulada. Las impresoras láser consumen mucho al calentar y pueden sobrecargar el regulador. Conéctala en una toma con solo supresión de picos o directo a la pared."
-      }
-    ]
-  },
   "baterias-ups": {
     "keyword": "bateria ups (480) · baterias para ups (320) · batería para ups (260) · batería 12v 9ah para ups (140)",
     "metaTitle": "Baterías para UPS 12V y Bancos Externos | Netpower IT",

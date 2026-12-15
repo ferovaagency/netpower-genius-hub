@@ -26,7 +26,7 @@ const categoryMenu: ParentCat[] = [
     { label: "Interactiva", q: "ups interactiva" },
     { label: "Online", q: "ups online" },
     { label: "PDU", q: "pdu" },
-    { label: "Reguladores de voltaje", path: "/categoria/reguladores-de-voltaje" },
+    { label: "Reguladores de voltaje", path: "/categoria/ups/reguladores-de-voltaje" },
   ]},
   { slug: "servidores", label: "Servidores", categoria: "servidores", subs: [
     { label: "Torre", q: "servidor torre" },

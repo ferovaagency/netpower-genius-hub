@@ -1,12 +1,13 @@
-import React, { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Helmet } from "react-helmet-async";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { ChevronDown, MessageCircle, Search, SlidersHorizontal, X } from "lucide-react";
 import ProductCard from "@/components/store/ProductCard";
 import { brands, categories } from "@/data/store-data";
-import { enSubcategoria, subcategoriaPorSlug, subcategoriasDe } from "@/lib/subcategorias";
 import { fetchAllProducts, puntajeVitrina } from "@/hooks/useProducts";
 import { CATEGORIAS_SEO } from "@/data/categorias-seo";
+import { buscarSubcategoria, coincideSubcategoria, rutaSubcategoria, subcategoriasDe } from "@/lib/subcategorias";
+import NotFound from "./NotFound";
 import type { Product } from "@/types/store";
 
 type SortOption = "relevance" | "price-asc" | "price-desc" | "newest";
@@ -15,9 +16,6 @@ const normalize = (value: string | null | undefined) => (value ?? "").trim().toL
 
 const matchesCategory = (product: Product, slug: string) => {
   if (!slug) return true;
-  // Subcategoria (/categoria/reguladores-de-voltaje): entra por nombre o referencia.
-  const sub = subcategoriaPorSlug(slug);
-  if (sub) return enSubcategoria(product, sub);
   const category = categories.find(
     (item) => item.id === product.categoryId || normalize(item.name) === normalize(product.categoryId),
   );
@@ -41,7 +39,10 @@ const matchesSearch = (product: Product, query: string) => {
 
 export default function ShopPage() {
   const [searchParams] = useSearchParams();
-  const { slug: slugParam } = useParams<{ slug?: string }>();
+  const { slug: slugParam, sub: subParam } = useParams<{ slug?: string; sub?: string }>();
+  // /categoria/ups/3-kva: subcategoria fija de src/lib/subcategorias.js.
+  // Filtra por el nombre del producto, no por una tabla de la base.
+  const activeSub = slugParam && subParam ? buscarSubcategoria(slugParam, subParam) : undefined;
   const navigate = useNavigate();
   const legacyCatParam = searchParams.get("categoria");
   const queryParam = searchParams.get("q") || "";
@@ -101,20 +102,26 @@ export default function ShopPage() {
   }, [filtersOpen]);
 
   const categoryCounts = useMemo(() => Object.fromEntries(
-    [...categories, ...subcategoriasDe("ups")].map((category) => [category.slug, allProducts.filter((product) => (
+    categories.map((category) => [category.slug, allProducts.filter((product) => (
       matchesCategory(product, category.slug)
       && matchesBrand(product, selectedBrand)
       && matchesSearch(product, searchQuery)
     )).length]),
   ), [allProducts, selectedBrand, searchQuery]);
 
+  // En una subcategoria manda su regla; si no, la categoria elegida.
+  const matchesSeleccion = (product: Product) => (
+    activeSub ? coincideSubcategoria(activeSub, product) : matchesCategory(product, selectedCategory)
+  );
+
   const brandCounts = useMemo(() => Object.fromEntries(
     brands.map((brand) => [brand.slug, allProducts.filter((product) => (
       matchesBrand(product, brand.slug)
-      && matchesCategory(product, selectedCategory)
+      && matchesSeleccion(product)
       && matchesSearch(product, searchQuery)
     )).length]),
-  ), [allProducts, selectedCategory, searchQuery]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  ), [allProducts, selectedCategory, activeSub, searchQuery]);
 
   const visibleBrands = useMemo(() => {
     const query = normalize(brandQuery);
@@ -126,7 +133,7 @@ export default function ShopPage() {
   const filtered = useMemo(() => {
     const list = allProducts.filter((product) => (
       matchesSearch(product, searchQuery)
-      && matchesCategory(product, selectedCategory)
+      && matchesSeleccion(product)
       && matchesBrand(product, selectedBrand)
     ));
     if (sort === "price-asc") return [...list].sort((a, b) => (a.salePrice || a.price) - (b.salePrice || b.price));
@@ -135,14 +142,13 @@ export default function ShopPage() {
     // Relevancia: destacados y fichas con foto y precio arriba. Son las que
     // Google ve primero en el listado y a las que conviene pasar autoridad.
     return [...list].sort((a, b) => puntajeVitrina(b) - puntajeVitrina(a));
-  }, [allProducts, selectedCategory, selectedBrand, sort, searchQuery]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [allProducts, selectedCategory, activeSub, selectedBrand, sort, searchQuery]);
 
-  const activeSub = subcategoriaPorSlug(selectedCategory);
-  const parentOfSub = activeSub ? categories.find((category) => category.slug === activeSub.parentSlug) : undefined;
-  const activeCategory: { slug: string; name: string; description: string } | undefined =
-    categories.find((category) => category.slug === selectedCategory) ?? activeSub;
+  const activeCategory = categories.find((category) => category.slug === selectedCategory);
   const activeBrand = brands.find((brand) => brand.slug === selectedBrand);
-  const activeFilterCount = Number(Boolean(selectedCategory)) + Number(Boolean(selectedBrand));
+  const activeFilterCount = Number(Boolean(selectedCategory)) + Number(Boolean(activeSub)) + Number(Boolean(selectedBrand));
+  const subcategorias = activeCategory ? subcategoriasDe(activeCategory.slug) : [];
 
   const clearFilters = () => {
     setSelectedCategory("");
@@ -153,6 +159,11 @@ export default function ShopPage() {
   };
 
   const handleCategoryClick = (slug: string) => {
+    // Desde una subcategoria, su categoria madre vuelve a la categoria completa.
+    if (activeSub && slug === selectedCategory) {
+      navigate(`/categoria/${slug}`);
+      return;
+    }
     const next = selectedCategory === slug ? "" : slug;
     setSelectedCategory(next);
     navigate(next ? `/categoria/${next}` : "/tienda");
@@ -169,17 +180,11 @@ export default function ShopPage() {
           {categoriesOpen && <div className="mt-1 space-y-1">
             {categories.map((category) => {
               const selected = selectedCategory === category.slug;
-              return <React.Fragment key={category.id}><button type="button" onClick={() => handleCategoryClick(category.slug)} aria-pressed={selected} className={`flex min-h-10 w-full items-center gap-2 rounded-lg px-2.5 text-left text-sm transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 ${selected ? "bg-accent font-semibold text-accent-foreground" : "text-muted-foreground hover:bg-muted hover:text-foreground"}`}>
+              return <button type="button" key={category.id} onClick={() => handleCategoryClick(category.slug)} aria-pressed={selected} className={`flex min-h-10 w-full items-center gap-2 rounded-lg px-2.5 text-left text-sm transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 ${selected ? "bg-accent font-semibold text-accent-foreground" : "text-muted-foreground hover:bg-muted hover:text-foreground"}`}>
                 <span className="text-primary" aria-hidden="true">{category.lucideIcon}</span>
                 <span className="min-w-0 flex-1 truncate">{category.name}</span>
                 <span className="tabular-nums text-xs text-muted-foreground">{categoryCounts[category.slug] || 0}</span>
-              </button>{subcategoriasDe(category.slug).map((sub) => {
-                const subSelected = selectedCategory === sub.slug;
-                return <button type="button" key={sub.id} onClick={() => handleCategoryClick(sub.slug)} aria-pressed={subSelected} className={`ml-6 flex min-h-9 w-[calc(100%-1.5rem)] items-center gap-2 rounded-lg px-2.5 text-left text-xs transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 ${subSelected ? "bg-accent font-semibold text-accent-foreground" : "text-muted-foreground hover:bg-muted hover:text-foreground"}`}>
-                  <span className="min-w-0 flex-1 truncate">{sub.name}</span>
-                  <span className="tabular-nums text-xs text-muted-foreground">{categoryCounts[sub.slug] || 0}</span>
-                </button>;
-              })}</React.Fragment>;
+              </button>;
             })}
           </div>}
         </section>
@@ -217,11 +222,25 @@ export default function ShopPage() {
     </div>
   );
 
-  const canonicalPath = activeCategory ? `/categoria/${activeCategory.slug}` : "/tienda";
+  // Subcategoria que no existe (/categoria/ups/9-kva): 404 con noindex, no la
+  // categoria madre con otra URL.
+  if (subParam && !activeSub) return <NotFound />;
+
+  const canonicalPath = activeSub
+    ? rutaSubcategoria(activeSub)
+    : activeCategory ? `/categoria/${activeCategory.slug}` : "/tienda";
   const canonicalUrl = `https://netpowerit.co${canonicalPath}`;
-  const seo = activeCategory ? CATEGORIAS_SEO[activeCategory.slug] : undefined;
+  const seo = activeSub ?? (activeCategory ? CATEGORIAS_SEO[activeCategory.slug] : undefined);
   const pageTitle = seo?.metaTitle ?? (activeCategory ? `${activeCategory.name} | Netpower IT` : "Tienda TIC | Computadores, Servidores, Redes — Netpower IT");
   const pageDesc = seo?.metaDescription ?? (activeCategory ? `${activeCategory.description}. Compra ${activeCategory.name} para empresas en Colombia con Netpower IT.` : "Compra computadores, servidores, equipos de red e impresoras para empresas en Colombia. Netpower IT, tu proveedor TIC en Bogotá.");
+  const pageH1 = activeSub?.h1 || activeCategory?.name || "Tienda";
+  const pageIntro = activeSub?.intro || activeCategory?.description || "Encuentra tecnología para tu empresa con asesoría especializada y garantía oficial.";
+  const migas = [
+    { name: "Inicio", url: "https://netpowerit.co" },
+    { name: "Tienda", url: "https://netpowerit.co/tienda" },
+    ...(activeCategory ? [{ name: activeCategory.name, url: `https://netpowerit.co/categoria/${activeCategory.slug}` }] : []),
+    ...(activeSub ? [{ name: activeSub.name, url: canonicalUrl }] : []),
+  ];
 
   return <>
     <Helmet>
@@ -232,12 +251,9 @@ export default function ShopPage() {
       <meta property="og:url" content={canonicalUrl} />
       <meta property="og:type" content="website" />
       <link rel="canonical" href={canonicalUrl} />
-      <script type="application/ld+json">{JSON.stringify({ "@context": "https://schema.org", "@type": "CollectionPage", "@id": `${canonicalUrl}#page`, name: pageTitle, description: pageDesc, url: canonicalUrl, ...(activeCategory ? { breadcrumb: { "@type": "BreadcrumbList", itemListElement: [
-        { "@type": "ListItem", position: 1, name: "Inicio", item: "https://netpowerit.co" },
-        { "@type": "ListItem", position: 2, name: "Tienda", item: "https://netpowerit.co/tienda" },
-        ...(parentOfSub ? [{ "@type": "ListItem", position: 3, name: parentOfSub.name, item: `https://netpowerit.co/categoria/${parentOfSub.slug}` }] : []),
-        { "@type": "ListItem", position: parentOfSub ? 4 : 3, name: activeCategory.name, item: canonicalUrl },
-      ] } } : {}) })}</script>
+      {/* Subcategoria sin productos hoy: no se indexa (igual que en el prerender). */}
+      {activeSub && !loadingProducts && !loadError && !allProducts.some((p) => coincideSubcategoria(activeSub, p)) && <meta name="robots" content="noindex, follow" />}
+      <script type="application/ld+json">{JSON.stringify({ "@context": "https://schema.org", "@type": "CollectionPage", "@id": `${canonicalUrl}#page`, name: pageTitle, description: pageDesc, url: canonicalUrl, ...(activeCategory ? { breadcrumb: { "@type": "BreadcrumbList", itemListElement: migas.map((m, i) => ({ "@type": "ListItem", position: i + 1, name: m.name, item: m.url })) } } : {}) })}</script>
       {seo && seo.faqs.length > 0 && <script type="application/ld+json">{JSON.stringify({ "@context": "https://schema.org", "@type": "FAQPage", "@id": `${canonicalUrl}#faq`, mainEntity: seo.faqs.map((f) => ({ "@type": "Question", name: f.question, acceptedAnswer: { "@type": "Answer", text: f.answer } })) })}</script>}
     </Helmet>
 
@@ -245,18 +261,15 @@ export default function ShopPage() {
       <nav aria-label="Migas de pan" className="mb-5 flex items-center gap-2 text-xs text-muted-foreground">
         <Link to="/" className="rounded-sm hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40">Inicio</Link><span aria-hidden="true">/</span>
         <Link to="/tienda" className={activeCategory ? "rounded-sm hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40" : "font-semibold text-foreground"}>Tienda</Link>
-        {parentOfSub && <><span aria-hidden="true">/</span><Link to={`/categoria/${parentOfSub.slug}`} className="rounded-sm hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40">{parentOfSub.name}</Link></>}
-        {activeCategory && <><span aria-hidden="true">/</span><span className="truncate font-semibold text-foreground">{activeCategory.name}</span></>}
+        {activeCategory && !activeSub && <><span aria-hidden="true">/</span><span className="truncate font-semibold text-foreground">{activeCategory.name}</span></>}
+        {activeCategory && activeSub && <><span aria-hidden="true">/</span><Link to={`/categoria/${activeCategory.slug}`} className="truncate rounded-sm hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40">{activeCategory.name}</Link><span aria-hidden="true">/</span><span className="truncate font-semibold text-foreground">{activeSub.name}</span></>}
       </nav>
 
       <div className="mb-6 border-b border-border pb-6">
         <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-end">
           <div>
-            <h1 className="text-2xl font-extrabold md:text-3xl">{activeCategory?.name || "Tienda"}</h1>
-            <p className="mt-1 max-w-2xl text-sm text-muted-foreground">{activeCategory?.description || "Encuentra tecnología para tu empresa con asesoría especializada y garantía oficial."}</p>
-            {activeCategory && subcategoriasDe(activeCategory.slug).length > 0 && <nav aria-label="Subcategorías" className="mt-3 flex flex-wrap gap-2">
-              {subcategoriasDe(activeCategory.slug).map((sub) => <Link key={sub.id} to={`/categoria/${sub.slug}`} className="inline-flex min-h-8 items-center rounded-full border border-border bg-card px-3 text-xs font-semibold text-foreground hover:border-primary hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40">{sub.name}</Link>)}
-            </nav>}
+            <h1 className="text-2xl font-extrabold md:text-3xl">{pageH1}</h1>
+            <p className="mt-1 max-w-2xl text-sm text-muted-foreground">{pageIntro}</p>
           </div>
           <div className="flex w-full flex-col gap-2 sm:flex-row lg:w-auto">
             <div className="relative min-w-0 sm:flex-1 lg:w-80">
@@ -278,10 +291,23 @@ export default function ShopPage() {
 
         {(activeCategory || activeBrand) && <div className="mt-4 flex flex-wrap items-center gap-2" aria-label="Filtros activos">
           <span className="text-xs font-semibold text-muted-foreground">Filtros activos:</span>
-          {activeCategory && <button type="button" onClick={() => handleCategoryClick(activeCategory.slug)} className="inline-flex min-h-8 items-center gap-1.5 rounded-full bg-accent px-3 text-xs font-semibold text-accent-foreground hover:bg-accent/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40">{activeCategory.name}<X className="h-3.5 w-3.5" aria-hidden="true" /></button>}
+          {activeCategory && !activeSub && <button type="button" onClick={() => handleCategoryClick(activeCategory.slug)} className="inline-flex min-h-8 items-center gap-1.5 rounded-full bg-accent px-3 text-xs font-semibold text-accent-foreground hover:bg-accent/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40">{activeCategory.name}<X className="h-3.5 w-3.5" aria-hidden="true" /></button>}
+          {activeCategory && activeSub && <button type="button" onClick={() => handleCategoryClick(activeCategory.slug)} className="inline-flex min-h-8 items-center gap-1.5 rounded-full bg-accent px-3 text-xs font-semibold text-accent-foreground hover:bg-accent/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40">{activeSub.name}<X className="h-3.5 w-3.5" aria-hidden="true" /></button>}
           {activeBrand && <button type="button" onClick={() => setSelectedBrand("")} className="inline-flex min-h-8 items-center gap-1.5 rounded-full bg-accent px-3 text-xs font-semibold text-accent-foreground hover:bg-accent/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40">{activeBrand.name}<X className="h-3.5 w-3.5" aria-hidden="true" /></button>}
           <button type="button" onClick={clearFilters} className="min-h-8 px-2 text-xs font-semibold text-muted-foreground underline-offset-4 hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40">Limpiar todo</button>
         </div>}
+
+        {/* Subcategorias de la categoria: enlaces reales (no botones) para que
+            Google y los rastreadores lleguen a /categoria/ups/3-kva y demas. */}
+        {subcategorias.length > 0 && <nav aria-label={`Subcategorías de ${activeCategory?.name}`} className="mt-4 flex flex-wrap items-center gap-2">
+          {[...new Set(subcategorias.map((s) => s.grupo))].map((grupo) => <div key={grupo} className="flex flex-wrap items-center gap-2">
+            <span className="text-xs font-semibold text-muted-foreground">{grupo}:</span>
+            {subcategorias.filter((s) => s.grupo === grupo).map((s) => {
+              const actual = activeSub?.slug === s.slug;
+              return <Link key={s.slug} to={rutaSubcategoria(s)} aria-current={actual ? "page" : undefined} className={`inline-flex min-h-8 items-center rounded-full border px-3 text-xs font-semibold transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 ${actual ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card text-foreground hover:border-primary hover:text-primary"}`}>{s.name}</Link>;
+            })}
+          </div>)}
+        </nav>}
       </div>
 
       <div className="flex items-start gap-7">
@@ -313,7 +339,8 @@ export default function ShopPage() {
             <div className="mt-5 flex flex-wrap justify-center gap-3"><button type="button" onClick={clearFilters} className="inline-flex h-11 items-center rounded-lg border border-input bg-card px-5 text-sm font-bold hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40">Limpiar filtros</button><a href={`https://wa.me/573504609431?text=${encodeURIComponent(`Hola, busco: ${searchQuery || activeCategory?.name || activeBrand?.name || "un producto"}`)}`} data-wa-origen="tienda_sin_resultados" target="_blank" rel="noopener noreferrer" className="inline-flex h-11 items-center gap-2 rounded-lg bg-success px-5 text-sm font-bold text-success-foreground hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-success focus-visible:ring-offset-2"><MessageCircle className="h-4 w-4" />Preguntar por WhatsApp</a></div>
           </div>}
           {/* Texto de la categoria: va debajo del catalogo para no empujar los
-              productos hacia abajo. Contenido fijo de src/data/categorias-seo.ts. */}
+              productos hacia abajo. Contenido fijo de src/data/categorias-seo.ts
+              o, en una subcategoria, de src/lib/subcategorias.js. */}
           {seo && <article className="mt-12 border-t border-border pt-8">
             <div
               className="max-w-3xl text-sm leading-relaxed text-muted-foreground [&_a]:font-semibold [&_a]:text-primary [&_a:hover]:underline [&_h2]:mb-3 [&_h2]:text-xl [&_h2]:font-extrabold [&_h2]:text-foreground [&_h3]:mb-2 [&_h3]:mt-6 [&_h3]:text-base [&_h3]:font-bold [&_h3]:text-foreground [&_li]:mb-1 [&_p]:mb-3 [&_strong]:text-foreground [&_ul]:mb-3 [&_ul]:list-disc [&_ul]:pl-5"
