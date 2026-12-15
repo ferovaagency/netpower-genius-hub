@@ -1,6 +1,7 @@
 import { Link } from "react-router-dom";
 import { Helmet } from "react-helmet-async";
 import { ShieldCheck, Users, Headphones, Globe, Award, Truck } from "lucide-react";
+import EmpresaDatos from "@/components/EmpresaDatos";
 // La foto venia como PNG de 1024x1024 y 2 MB, con el canal alpha completamente
 // opaco: era un JPEG disfrazado. Se muestra en un circulo de 112 px (w-28 h-28),
 // asi que 256x256 ya va a doble densidad. Ahora pesa 13 KB.
@@ -33,6 +34,21 @@ export default function AboutPage() {
         <meta property="og:description" content="Equipo, experiencia y propuesta de valor de Netpower IT, proveedor TIC empresarial en Colombia." />
         <meta property="og:url" content="https://netpowerit.co/nosotros" />
         <meta property="og:type" content="website" />
+        <script type="application/ld+json">{JSON.stringify({
+          "@context": "https://schema.org",
+          "@type": "AboutPage",
+          "@id": "https://netpowerit.co/nosotros#page",
+          "name": "Quiénes Somos — Netpower IT",
+          "url": "https://netpowerit.co/nosotros",
+          "mainEntity": { "@id": "https://netpowerit.co/#organization" },
+          "breadcrumb": {
+            "@type": "BreadcrumbList",
+            "itemListElement": [
+              {"@type":"ListItem","position":1,"name":"Inicio","item":"https://netpowerit.co"},
+              {"@type":"ListItem","position":2,"name":"Quiénes Somos","item":"https://netpowerit.co/nosotros"}
+            ]
+          }
+        })}</script>
       </Helmet>
 
       <div className="container mx-auto px-4 py-12">
@@ -69,6 +85,8 @@ export default function AboutPage() {
             </div>
           ))}
         </div>
+
+        <EmpresaDatos className="mb-16 max-w-4xl mx-auto" />
 
         {/* Equipo directivo */}
         <section className="mb-16">

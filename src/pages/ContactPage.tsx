@@ -6,6 +6,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import { z } from "zod";
 import DataConsentCheckbox from "@/components/DataConsentCheckbox";
+import EmpresaDatos from "@/components/EmpresaDatos";
 import { trackCotizacionEnviada } from "@/lib/analytics";
 import { getAttributionForDetails, hasClickId, getCanal } from "@/lib/attribution";
 
@@ -113,6 +114,7 @@ export default function ContactPage() {
           "name": "Contacto — Netpower IT",
           "url": "https://netpowerit.co/contacto",
           "description": "Contáctenos para asesoría en tecnología TIC para empresas en Colombia",
+          "mainEntity": { "@id": "https://netpowerit.co/#organization" },
           "breadcrumb": {
             "@type": "BreadcrumbList",
             "itemListElement": [
@@ -130,7 +132,12 @@ export default function ContactPage() {
           <span className="text-foreground font-medium">Contacto</span>
         </nav>
 
-        <h1 className="text-2xl md:text-3xl font-extrabold text-foreground mb-8">Contacto</h1>
+        <h1 className="text-2xl md:text-3xl font-extrabold text-foreground mb-3">Contacto</h1>
+        <p className="text-muted-foreground leading-relaxed mb-8 max-w-3xl">
+          Escríbanos para cotizar UPS, servidores, equipos de red, licencias o energía solar para su empresa. Puede usar el
+          formulario, WhatsApp o correo; respondemos en menos de 1 hora hábil. Atendemos en nuestra oficina de NorthPoint, en
+          el norte de Bogotá, y despachamos a toda Colombia.
+        </p>
 
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-10">
           <div className="space-y-6">
@@ -212,6 +219,8 @@ export default function ContactPage() {
           </form>
 
         </div>
+
+        <EmpresaDatos className="mt-12" />
       </div>
     </>
   );
