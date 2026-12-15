@@ -12,10 +12,11 @@
 --   nombre (ancho x fondo x U). No tienen marca registrada, asi que no hay foto
 --   de fabricante verificable: siguen en noindex hasta que se cargue su foto.
 --
--- No toca precio, stock, SKU, categoria, nombre, slug ni estado activo.
+-- No toca precio, stock, SKU, nombre, slug ni estado activo. Categoria: solo
+-- mueve el DL365 (P81431-DM5) de "Accesorios" a "Servidores", con el si de Mafe.
 -- Solo actua si la ficha sigue vacia (descripcion < 50 caracteres) y solo pone
 -- foto si no tiene ninguna, para no pisar trabajo hecho a mano despues.
--- NO aplicar en produccion sin el visto bueno de Mafe.
+-- Mafe dio el si el 15 dic 2026. Pendiente de aplicar en produccion.
 
 begin;
 
@@ -415,5 +416,9 @@ update public.products set
   updated_at = now()
 where sku = $t$GABI-0267$t$
   and length(coalesce(description,'')) < 50;
+
+-- DL365 estaba en Accesorios por error
+update public.products set category = 'Servidores', updated_at = now()
+where sku = 'P81431-DM5-0154' and category = 'Accesorios';
 
 commit;
