@@ -208,7 +208,7 @@ export default function BrandPage() {
               Solicitar cotización
             </Link>
             <a
-              href="https://wa.me/573504609431"
+              href="https://wa.me/573020105163"
               data-wa-origen="pagina_marca"
               target="_blank"
               rel="noopener noreferrer"
