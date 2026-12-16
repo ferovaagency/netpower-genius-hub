@@ -9,7 +9,7 @@ import { toast } from "sonner";
 import DataConsentCheckbox from "@/components/DataConsentCheckbox";
 import { aItemGa4, guardarCompraPendiente, trackInicioCheckout } from "@/lib/analytics";
 
-const WHATSAPP = "573504609431";
+const WHATSAPP = "573020105163";
 
 /**
  * Comprobantes de pago.

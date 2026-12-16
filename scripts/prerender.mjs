@@ -430,7 +430,7 @@ function blogBody(post) {
     post.frase_inicial ? `<p><strong>${esc(stripTags(post.frase_inicial))}</strong></p>` : "",
     limpiarHtml(post.contenido_html),
     limpiarHtml(post.cierre_html),
-    `<p><a href="https://wa.me/573504609431">Hablar con un asesor por WhatsApp</a> · <a href="/cotizacion">Pedir cotización</a></p>`,
+    `<p><a href="https://wa.me/573020105163">Hablar con un asesor por WhatsApp</a> · <a href="/cotizacion">Pedir cotización</a></p>`,
     `</article></main>`,
   ].join("");
 }
@@ -648,7 +648,7 @@ const STATIC_ROUTES = [
       `<p>Escríbanos para cotizar UPS, servidores, equipos de red, licencias o energía solar para su empresa. Puede usar el ` +
       `formulario, WhatsApp o correo; respondemos en menos de 1 hora hábil. Atendemos en nuestra oficina de NorthPoint, en ` +
       `el norte de Bogotá, y despachamos a toda Colombia.</p>` +
-      `<p><a href="/cotizacion">Solicitar una cotización</a> · <a href="https://wa.me/573504609431">Escribir por WhatsApp</a></p>`,
+      `<p><a href="/cotizacion">Solicitar una cotización</a> · <a href="https://wa.me/573020105163">Escribir por WhatsApp</a></p>`,
     empresa: true,
     schemaType: "ContactPage",
   },
