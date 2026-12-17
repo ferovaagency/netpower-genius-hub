@@ -7,7 +7,8 @@ import { useChat } from "@/contexts/ChatContext";
 import { supabase } from "@/integrations/supabase/client";
 import { motion, AnimatePresence } from "framer-motion";
 
-type SubCat = { label: string; q: string };
+// q lleva a /buscar; path, a una pagina propia (subcategoria con URL indexable).
+type SubCat = { label: string; q?: string; path?: string };
 type ParentCat = { slug: string; label: string; categoria: string; subs: SubCat[] };
 type SearchProduct = {
   id: string;
@@ -25,6 +26,7 @@ const categoryMenu: ParentCat[] = [
     { label: "Interactiva", q: "ups interactiva" },
     { label: "Online", q: "ups online" },
     { label: "PDU", q: "pdu" },
+    { label: "Reguladores de voltaje", path: "/categoria/ups/reguladores-de-voltaje" },
   ]},
   { slug: "servidores", label: "Servidores", categoria: "servidores", subs: [
     { label: "Torre", q: "servidor torre" },
@@ -141,10 +143,10 @@ export default function Header() {
         <div className="container mx-auto flex min-h-9 items-center justify-between px-4 py-1.5 text-[11px] font-medium text-surface-dark-foreground/85 md:px-6 md:text-xs">
           <span className="truncate pr-3">Envío gratis en Bogotá · Cobertura nacional · Garantía oficial</span>
           <a
-            href="tel:+573504609431"
+            href="tel:+573020105163"
             className="hidden min-h-8 items-center gap-1.5 rounded-sm font-bold text-white transition-colors duration-150 hover:text-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary sm:flex"
           >
-            <Phone className="w-4 h-4" /> +57 350 460 9431
+            <Phone className="w-4 h-4" /> +57 302 010 5163
           </a>
         </div>
       </div>
@@ -198,7 +200,7 @@ export default function Header() {
                           {parent.subs.map((sub) => (
                             <li key={sub.label}>
                               <Link
-                                to={`/buscar?q=${encodeURIComponent(sub.q)}`}
+                                to={sub.path ?? `/buscar?q=${encodeURIComponent(sub.q ?? sub.label)}`}
                                 onClick={() => setCatOpen(false)}
                                 className="block text-xs text-muted-foreground hover:text-primary transition py-1"
                               >
@@ -307,7 +309,7 @@ export default function Header() {
 
           {/* Actions */}
           <div className="flex items-center gap-1 md:gap-2">
-            <button onClick={() => openChat("quote")} className="hidden h-11 items-center gap-1.5 rounded-lg bg-primary px-4 text-sm font-bold text-primary-foreground shadow-button transition-opacity duration-150 hover:opacity-90 active:scale-[0.96] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 lg:inline-flex">
+            <button onClick={() => openChat("quote", "encabezado_cotizar")} className="hidden h-11 items-center gap-1.5 rounded-lg bg-primary px-4 text-sm font-bold text-primary-foreground shadow-button transition-opacity duration-150 hover:opacity-90 active:scale-[0.96] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 lg:inline-flex">
               Cotizar Proyecto
             </button>
 
@@ -398,7 +400,7 @@ export default function Header() {
                             {parent.subs.map((sub) => (
                               <li key={sub.label}>
                                 <Link
-                                  to={`/buscar?q=${encodeURIComponent(sub.q)}`}
+                                  to={sub.path ?? `/buscar?q=${encodeURIComponent(sub.q ?? sub.label)}`}
                                   className="block py-2 text-sm text-muted-foreground transition hover:text-primary"
                                 >
                                   {sub.label}
@@ -412,11 +414,11 @@ export default function Header() {
                   })}
                 </div>
               )}
-              <a href="tel:+573504609431" className="py-3 px-4 flex items-center gap-2 text-sm text-secondary font-medium">
-                <Phone className="w-4 h-4" /> +57 350 460 9431
+              <a href="tel:+573020105163" className="py-3 px-4 flex items-center gap-2 text-sm text-secondary font-medium">
+                <Phone className="w-4 h-4" /> +57 302 010 5163
               </a>
               <button
-              onClick={() => openChat("quote")}
+              onClick={() => openChat("quote", "menu_movil_cotizar")}
               className="mt-2 py-3 px-4 rounded-lg bg-primary text-primary-foreground text-sm font-semibold text-center w-full">
               
                 Cotizar Proyecto

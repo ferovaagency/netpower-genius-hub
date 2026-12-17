@@ -17,7 +17,7 @@ import { tituloPagina, descripcionPagina } from "@/lib/seo";
 import { fichaCompleta } from "@/lib/ficha-completa";
 import AccventSyndicatedContent from "@/components/product/AccventSyndicatedContent";
 
-const WHATSAPP_NUMBER = "573504609431";
+const WHATSAPP_NUMBER = "573020105163";
 
 export default function ProductDetailPage() {
   const { slug } = useParams();
@@ -135,7 +135,7 @@ export default function ProductDetailPage() {
         <p className="text-sm text-muted-foreground mb-6">¿Buscas un producto que no aparece? Pregúntanos si está disponible.</p>
         <div className="flex flex-col gap-3">
           <a
-            href={`https://wa.me/573504609431?text=${waMessage}`}
+            href={`https://wa.me/573020105163?text=${waMessage}`}
             data-wa-origen="ficha_barra_movil"
             target="_blank"
             rel="noopener noreferrer"
@@ -316,7 +316,7 @@ export default function ProductDetailPage() {
                 </a>
 
                 <button
-                   onClick={() => openChat("quote")}
+                   onClick={() => openChat("quote", "ficha_principal")}
                    className="w-full h-12 rounded-lg border-2 border-primary text-primary font-semibold flex items-center justify-center gap-2 hover:bg-primary hover:text-primary-foreground transition mb-6"
                  >
                    <FileText className="w-5 h-5" /> Solicitar cotización formal
@@ -338,7 +338,7 @@ export default function ProductDetailPage() {
                 </div>
 
                 <a
-                  href={`https://wa.me/573504609431?text=${encodeURIComponent(`Hola, quisiera cotizar: ${product.name} (SKU: ${product.sku || "N/A"})`)}`}
+                  href={`https://wa.me/573020105163?text=${encodeURIComponent(`Hola, quisiera cotizar: ${product.name} (SKU: ${product.sku || "N/A"})`)}`}
                   data-wa-origen="ficha_sin_precio"
                   target="_blank"
                   rel="noopener noreferrer"
@@ -348,7 +348,7 @@ export default function ProductDetailPage() {
                 </a>
 
                 <button
-                  onClick={() => openChat("quote")}
+                  onClick={() => openChat("quote", "ficha_sin_precio")}
                   className="w-full h-12 rounded-lg border-2 border-primary text-primary font-semibold flex items-center justify-center gap-2 hover:bg-primary hover:text-primary-foreground transition mb-6"
                 >
                   <FileText className="w-5 h-5" /> Solicitar cotización formal
@@ -394,7 +394,7 @@ export default function ProductDetailPage() {
                 </div>
 
                 <div className="flex flex-wrap gap-3 mb-4">
-                  <button onClick={() => openChat("quote")} className="flex-1 h-10 rounded-lg border-2 border-primary text-primary font-semibold text-sm flex items-center justify-center gap-2 hover:bg-primary hover:text-primary-foreground transition">
+                  <button onClick={() => openChat("quote", "ficha_secundario")} className="flex-1 h-10 rounded-lg border-2 border-primary text-primary font-semibold text-sm flex items-center justify-center gap-2 hover:bg-primary hover:text-primary-foreground transition">
                     <FileText className="w-4 h-4" /> Solicitar cotización
                   </button>
                   <a
@@ -528,7 +528,7 @@ export default function ProductDetailPage() {
             </div>
             <div className="mt-4 flex flex-wrap gap-3">
               <button
-                onClick={() => openChat("quote")}
+                onClick={() => openChat("quote", "ficha_faq")}
                 className="h-11 px-5 rounded-lg bg-primary text-primary-foreground font-semibold text-sm flex items-center gap-2 hover:opacity-90 transition"
               >
                 <FileText className="w-4 h-4" /> ¿Otra duda? Cotiza y pregunta

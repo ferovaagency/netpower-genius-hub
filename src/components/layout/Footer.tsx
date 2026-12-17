@@ -3,7 +3,11 @@ import { Mail, Phone, MapPin, Clock } from "lucide-react";
 import { categories, brands } from "@/data/store-data";
 import logoImg from "@/assets/logo-netpower-it.png";
 
-const footerCategories = categories.filter(c => c.slug !== "servidores");
+const footerCategories = [
+  ...categories.filter(c => c.slug !== "servidores").map(c => ({ id: c.id, name: c.name, path: `/categoria/${c.slug}` })),
+  // Subcategoria con mas busquedas que varias categorias ("regulador de voltaje", 14.800/mes).
+  { id: "reguladores", name: "Reguladores de Voltaje", path: "/categoria/ups/reguladores-de-voltaje" },
+];
 
 export default function Footer() {
   return (
@@ -26,7 +30,7 @@ export default function Footer() {
             <ul className="space-y-2">
               {footerCategories.map(c => (
                 <li key={c.id}>
-                  <Link to={`/categoria/${c.slug}`} className="text-sm text-surface-dark-foreground/60 hover:text-primary transition">
+                  <Link to={c.path} className="text-sm text-surface-dark-foreground/60 hover:text-primary transition">
                     {c.name}
                   </Link>
                 </li>
@@ -41,8 +45,8 @@ export default function Footer() {
               <address className="not-italic flex items-start gap-2">
                 <MapPin className="w-4 h-4 text-primary shrink-0 mt-0.5" /> AK 7 #156-80, NorthPoint Torre 2, Oficina 1004, Bogotá
               </address>
-              <a href="tel:+573504609431" className="flex items-center gap-2 hover:text-primary transition">
-                <Phone className="w-4 h-4 text-primary shrink-0" /> +57 350 460 9431
+              <a href="tel:+573020105163" className="flex items-center gap-2 hover:text-primary transition">
+                <Phone className="w-4 h-4 text-primary shrink-0" /> +57 302 010 5163
               </a>
               <a href="mailto:aosorio@netpowerit.co" className="flex items-center gap-2 hover:text-primary transition">
                 <Mail className="w-4 h-4 text-primary shrink-0" /> aosorio@netpowerit.co

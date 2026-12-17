@@ -9,7 +9,7 @@ import { useNavigate } from "react-router-dom";
 import { Product } from "@/types/store";
 import { supabase } from "@/integrations/supabase/client";
 import DataConsentCheckbox from "@/components/DataConsentCheckbox";
-import { trackCotizacionEnviada } from "@/lib/analytics";
+import { trackCotizacionEnviada, trackCotizarClick } from "@/lib/analytics";
 import { getAttributionForDetails, hasClickId, getCanal } from "@/lib/attribution";
 
 type Msg = { role: "user" | "assistant"; content: string };
@@ -498,6 +498,8 @@ export default function AIChatWidget() {
 
   const openChat = () => {
     setShowPopup(false);
+    // Solo lo usa la invitacion "Pedir cotizacion": cuenta como intencion de cotizar.
+    trackCotizarClick({ origen: "neti_invitacion" });
     openChatContext();
     sessionStorage.setItem("netpower_chat_shown", "1");
   };
@@ -528,7 +530,7 @@ export default function AIChatWidget() {
             return (
               <a
                 key={idx}
-                href="https://wa.me/573504609431?text=Hola,%20vengo%20del%20chat%20de%20Neti%20y%20necesito%20asesor%C3%ADa"
+                href="https://wa.me/573020105163?text=Hola,%20vengo%20del%20chat%20de%20Neti%20y%20necesito%20asesor%C3%ADa"
                 data-wa-origen="neti_chat"
                 target="_blank"
                 rel="noopener noreferrer"

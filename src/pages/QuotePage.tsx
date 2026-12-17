@@ -44,7 +44,7 @@ export default function QuotePage() {
               <p className="text-sm text-muted-foreground mb-6 flex-1">{t.desc}</p>
               <button
                 type="button"
-                onClick={() => openChat("quote")}
+                onClick={() => openChat("quote", `cotizador_${t.slug}`)}
                 className="self-start inline-flex items-center gap-1.5 text-sm font-semibold text-primary group-hover:text-secondary transition"
               >
                 Iniciar cotización <ArrowRight className="w-4 h-4" />
@@ -62,7 +62,7 @@ export default function QuotePage() {
           </ol>
           <button
             type="button"
-            onClick={() => openChat("quote")}
+            onClick={() => openChat("quote", "cotizador_principal")}
             className="inline-flex h-11 px-7 items-center gap-2 rounded-lg bg-primary text-primary-foreground text-sm font-semibold shadow-button hover:opacity-90 transition-all"
           >
             <MessageCircle className="w-4 h-4" /> Cotizar con Neti
@@ -70,7 +70,7 @@ export default function QuotePage() {
 
           <p className="text-muted-foreground text-sm mt-8">¿Prefieres hablar con un asesor por WhatsApp?</p>
           <a
-            href="https://wa.me/573504609431?text=Hola,%20necesito%20cotizar%20un%20proyecto%20TIC"
+            href="https://wa.me/573020105163?text=Hola,%20necesito%20cotizar%20un%20proyecto%20TIC"
             data-wa-origen="cotizador_principal"
             target="_blank"
             rel="noopener noreferrer"

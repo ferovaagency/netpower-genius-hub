@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import logoImg from "@/assets/logo-netpower-it.png";
 import anaMariaPhoto from "@/assets/team/ana-maria-osorio.png";
+import { trackWhatsAppClick } from "@/lib/analytics";
 
 const contact = {
   name: "Ana María Osorio",
@@ -23,9 +24,9 @@ const contact = {
   lastName: "Osorio",
   role: "CEO",
   company: "NetPower IT",
-  phone: "+57 350 460 9431",
-  phoneRaw: "+573504609431",
-  whatsapp: "573504609431",
+  phone: "+57 302 010 5163",
+  phoneRaw: "+573020105163",
+  whatsapp: "573020105163",
   email: "aosorio@netpowerit.co",
   web: "https://netpowerit.co",
   address: "AK 7 #156-80, NorthPoint Torre 2, Oficina 1004, Bogotá",
@@ -71,6 +72,8 @@ export default function VCardNetpower() {
   const openWhatsApp = () => {
     const intro = visitorName.trim() ? `Hola Ana María, soy ${visitorName.trim()}.` : "Hola Ana María.";
     const message = encodeURIComponent(`${intro} Fue un gusto conocerte. Sigamos en contacto.`);
+    // window.open no pasa por WhatsAppClickTracker: se mide aqui.
+    trackWhatsAppClick({ origen: "tarjeta_digital" });
     window.open(`https://wa.me/${contact.whatsapp}?text=${message}`, "_blank", "noopener,noreferrer");
   };
 

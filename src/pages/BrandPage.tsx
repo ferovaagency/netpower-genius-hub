@@ -8,6 +8,7 @@ import { fetchAllProducts, puntajeVitrina } from "@/hooks/useProducts";
 import type { Product } from "@/types/store";
 import NotFound from "./NotFound";
 import { tituloPagina } from "@/lib/seo";
+import { MARCAS_SEO } from "@/data/marcas-seo";
 import bannerForzaAtlasSecundario from "@/assets/banner-forza-atlas-secundario.jpg";
 
 const norm = (v?: string | null) => (v ?? "").trim().toLocaleLowerCase("es");
@@ -105,8 +106,46 @@ export default function BrandPage() {
   if (!marca) return <NotFound />;
 
   const url = `https://netpowerit.co/marcas/${marca.slug}`;
-  const title = tituloPagina(`${marca.name} en Colombia — Distribuidor autorizado | Netpower IT`);
-  const description = `Catálogo ${marca.name} con precio en pesos, disponibilidad real y garantía en Colombia. Asesoría para elegir la capacidad correcta.`;
+  // Las marcas con texto propio (src/data/marcas-seo.ts) traen su titulo,
+  // meta, intro, texto y preguntas frecuentes. Las demas siguen con el generico.
+  const seo = MARCAS_SEO[marca.slug];
+  const title = tituloPagina(seo ? seo.metaTitle : `${marca.name} en Colombia — Distribuidor autorizado | Netpower IT`);
+  const description = seo
+    ? seo.metaDescription
+    : `Catálogo ${marca.name} con precio en pesos, disponibilidad real y garantía en Colombia. Asesoría para elegir la capacidad correcta.`;
+  const schemas = [
+    {
+      "@context": "https://schema.org",
+      "@type": "CollectionPage",
+      "@id": `${url}#page`,
+      name: title,
+      description,
+      url,
+      isPartOf: { "@id": "https://netpowerit.co/#website" },
+      about: { "@type": "Brand", name: marca.name },
+    },
+    {
+      "@context": "https://schema.org",
+      "@type": "BreadcrumbList",
+      itemListElement: [
+        { "@type": "ListItem", position: 1, name: "Inicio", item: "https://netpowerit.co" },
+        { "@type": "ListItem", position: 2, name: "Marcas", item: "https://netpowerit.co/marcas" },
+        { "@type": "ListItem", position: 3, name: marca.name, item: url },
+      ],
+    },
+    ...(seo && seo.faqs.length > 0
+      ? [{
+          "@context": "https://schema.org",
+          "@type": "FAQPage",
+          "@id": `${url}#faq`,
+          mainEntity: seo.faqs.map((f) => ({
+            "@type": "Question",
+            name: f.question,
+            acceptedAnswer: { "@type": "Answer", text: f.answer },
+          })),
+        }]
+      : []),
+  ];
 
   return (
     <>
@@ -118,6 +157,9 @@ export default function BrandPage() {
         <meta property="og:description" content={description} />
         <meta property="og:url" content={url} />
         <meta property="og:type" content="website" />
+        {schemas.map((sc) => (
+          <script key={sc["@type"]} type="application/ld+json">{JSON.stringify(sc)}</script>
+        ))}
       </Helmet>
 
       {slug === "forza" && (
@@ -148,12 +190,16 @@ export default function BrandPage() {
           <h1 className="text-2xl md:text-3xl font-extrabold text-foreground mb-3">
             {marca.name} en Colombia
           </h1>
-          <p className="text-muted-foreground leading-relaxed">
-            Somos distribuidores de {marca.name} con garantía del fabricante. Aquí tienes
-            el catálogo con precio en pesos y disponibilidad real: {deLaMarca.length} referencias.
-            Si no sabes qué capacidad necesitas, escríbenos con el equipo que vas a proteger
-            y te decimos cuál alcanza.
-          </p>
+          {seo ? (
+            <p className="text-muted-foreground leading-relaxed">{seo.intro}</p>
+          ) : (
+            <p className="text-muted-foreground leading-relaxed">
+              Somos distribuidores de {marca.name} con garantía del fabricante. Aquí tienes
+              el catálogo con precio en pesos y disponibilidad real: {deLaMarca.length} referencias.
+              Si no sabes qué capacidad necesitas, escríbenos con el equipo que vas a proteger
+              y te decimos cuál alcanza.
+            </p>
+          )}
           <div className="mt-4 flex flex-wrap gap-3">
             <Link
               to="/cotizacion"
@@ -162,7 +208,7 @@ export default function BrandPage() {
               Solicitar cotización
             </Link>
             <a
-              href="https://wa.me/573504609431"
+              href="https://wa.me/573020105163"
               data-wa-origen="pagina_marca"
               target="_blank"
               rel="noopener noreferrer"
@@ -223,6 +269,30 @@ export default function BrandPage() {
           <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3">
             {visibles.map((p) => <ProductCard key={p.id} product={p} />)}
           </div>
+        )}
+
+        {/* Texto de la marca: debajo del catalogo para no empujar los
+            productos hacia abajo. Mismo estilo que el texto de categoria. */}
+        {seo && (
+          <article className="mt-12 border-t border-border pt-8">
+            <div
+              className="max-w-3xl text-sm leading-relaxed text-muted-foreground [&_a]:font-semibold [&_a]:text-primary [&_a:hover]:underline [&_h2]:mb-3 [&_h2]:text-xl [&_h2]:font-extrabold [&_h2]:text-foreground [&_h3]:mb-2 [&_h3]:mt-6 [&_h3]:text-base [&_h3]:font-bold [&_h3]:text-foreground [&_li]:mb-1 [&_p]:mb-3 [&_strong]:text-foreground [&_ul]:mb-3 [&_ul]:list-disc [&_ul]:pl-5"
+              dangerouslySetInnerHTML={{ __html: seo.html }}
+            />
+            {seo.faqs.length > 0 && (
+              <div className="mt-8 max-w-3xl">
+                <h2 className="mb-3 text-xl font-extrabold">Preguntas frecuentes sobre {marca.name}</h2>
+                <div className="divide-y divide-border rounded-xl border border-border bg-card">
+                  {seo.faqs.map((f) => (
+                    <details key={f.question} className="group px-4 py-3">
+                      <summary className="cursor-pointer list-none font-semibold marker:hidden">{f.question}</summary>
+                      <p className="mt-2 text-sm text-muted-foreground">{f.answer}</p>
+                    </details>
+                  ))}
+                </div>
+              </div>
+            )}
+          </article>
         )}
 
         {familias.length > 0 && (

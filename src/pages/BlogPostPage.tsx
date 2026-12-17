@@ -6,6 +6,9 @@ import { supabase } from "@/integrations/supabase/client";
 import { sanitizeHtml } from "@/lib/sanitize";
 import { extraerFaq, conIndice, minutosDeLectura } from "@/lib/blog";
 import { tituloPagina, descripcionPagina } from "@/lib/seo";
+import { PRODUCTOS_POR_ARTICULO, precioVenta, productosParaArticulo } from "@/lib/blog-productos";
+import { formatCOP } from "@/data/store-data";
+import { useChat } from "@/contexts/ChatContext";
 
 // Formato de articulo tomado de ferova.com.co (src/components/blog/blog-pages.tsx):
 // el articulo es una landing. El texto trae el contenido y las preguntas
@@ -25,7 +28,9 @@ interface Blog {
 
 type Resumen = Pick<Blog, "slug" | "h1" | "resumen_intro" | "industria" | "imagen_portada" | "imagen_alt">;
 
-const WHATSAPP = "https://wa.me/573504609431";
+type ProductoArticulo = { slug: string; name: string; price: number; sale_price: number | null; images: string[] | null; active: boolean };
+
+const WHATSAPP = "https://wa.me/573020105163";
 const CUERPO =
   "text-base leading-relaxed text-foreground/90 " +
   "[&_h2]:mt-12 [&_h2]:mb-4 [&_h2]:scroll-mt-28 [&_h2]:text-2xl [&_h2]:font-extrabold [&_h2]:text-foreground " +
@@ -52,6 +57,8 @@ export default function BlogPostPage() {
   const { slug } = useParams<{ slug: string }>();
   const [blog, setBlog] = useState<Blog | null>(null);
   const [relacionados, setRelacionados] = useState<Resumen[]>([]);
+  const [productos, setProductos] = useState<ProductoArticulo[]>([]);
+  const { openChat } = useChat();
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -75,6 +82,20 @@ export default function BlogPostPage() {
         setRelacionados(lista.slice(0, 3));
       });
   }, [blog]);
+
+  // Fichas con precio que responden a la busqueda del articulo
+  // (src/lib/blog-productos.js). Mismo bloque que pinta el prerender.
+  useEffect(() => {
+    setProductos([]);
+    const regla = slug ? PRODUCTOS_POR_ARTICULO[slug] : undefined;
+    if (!regla) return;
+    (supabase.from("products") as any)
+      .select("slug,name,price,sale_price,images,active")
+      .eq("active", true)
+      .or(regla.terminos.map((t) => `name.ilike.%${t}%`).join(","))
+      .limit(200)
+      .then(({ data }: any) => setProductos(productosParaArticulo(slug as string, (data ?? []) as ProductoArticulo[])));
+  }, [slug]);
 
   const cuerpo = useMemo(() => {
     if (!blog) return null;
@@ -219,6 +240,36 @@ export default function BlogPostPage() {
           </aside>
         </div>
       </div>
+
+      {productos.length > 0 && slug && (
+        <section className="border-t border-border" aria-labelledby="precios-articulo">
+          <div className="container mx-auto max-w-6xl px-4 py-12">
+            <h2 id="precios-articulo" className="text-2xl font-extrabold">{PRODUCTOS_POR_ARTICULO[slug].titulo}</h2>
+            <p className="mt-2 max-w-2xl text-sm text-muted-foreground">Precios del catálogo de Netpower IT con IVA incluido. Si compras varias unidades o necesitas factura a nombre de tu empresa, pide la cotización y te respondemos en menos de 1 hora hábil.</p>
+            <ul className="mt-6 grid grid-cols-2 gap-4 md:grid-cols-3">
+              {productos.map((p) => (
+                <li key={p.slug}>
+                  <Link to={`/producto/${p.slug}`} className="flex h-full flex-col rounded-2xl border border-border bg-card p-4 transition-shadow hover:shadow-card-hover">
+                    {p.images?.[0] && <img src={p.images[0]} alt={p.name} loading="lazy" width={240} height={240} className="mx-auto aspect-square w-full max-w-[180px] object-contain" />}
+                    <p className="mt-3 line-clamp-3 text-sm font-semibold leading-snug">{p.name}</p>
+                    <p className="mt-auto pt-2 text-lg font-extrabold tabular-nums">{formatCOP(precioVenta(p))}</p>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+            <div className="mt-6 flex flex-wrap gap-3">
+              <button type="button" onClick={() => openChat("quote", `blog_${slug}_precios`)}
+                className="inline-flex h-11 items-center gap-2 rounded-full bg-primary px-5 text-sm font-bold text-primary-foreground hover:opacity-90">
+                <FileText className="h-4 w-4" /> Pedir cotización formal
+              </button>
+              <a href={`${WHATSAPP}?text=${encodeURIComponent(`Hola, leí "${blog.h1}" y quiero cotizar`)}`} target="_blank" rel="noopener noreferrer" data-wa-origen={`blog_${slug}_precios`}
+                className="inline-flex h-11 items-center gap-2 rounded-full bg-success px-5 text-sm font-bold text-success-foreground hover:opacity-90">
+                <MessageCircle className="h-4 w-4" /> Cotizar por WhatsApp
+              </a>
+            </div>
+          </div>
+        </section>
+      )}
 
       {relacionados.length > 0 && (
         <section className="border-t border-border bg-muted/40">

@@ -9,6 +9,7 @@ import ProductCard from "@/components/store/ProductCard";
 import { getParentCategory } from "@/lib/catalog";
 import SeoHead from "@/components/SeoHead";
 import TrustBadges from "@/components/TrustBadges";
+import EmpresaDatos from "@/components/EmpresaDatos";
 import ctaBanner from "@/assets/cta-banner.jpg";
 import bannerTienda from "@/assets/banner-tienda.jpg";
 import bannerForzaAtlas from "@/assets/banner-forza-atlas.jpg";
@@ -53,7 +54,7 @@ const slides: Slide[] = [
     cta: {
       type: "external",
       label: "Consulta con un especialista",
-      href: "https://wa.me/573504609431?text=Hola,%20me%20interesa%20la%20UPS%20Online%20Forza%20Serie%20Atlas",
+      href: "https://wa.me/573020105163?text=Hola,%20me%20interesa%20la%20UPS%20Online%20Forza%20Serie%20Atlas",
     },
   },
   // Temporada de Navidad: quitar este bloque (y banner-navidad.webp) en enero.
@@ -320,13 +321,13 @@ export default function HomePage() {
                           {slide.cta.label} <ArrowRight className="w-4 h-4" />
                         </a>
                       ) : (
-                        <button onClick={() => openChat((slide.cta as { mode: "general" | "quote" }).mode)} className="inline-flex h-11 px-7 items-center gap-2 rounded-lg bg-primary text-primary-foreground font-semibold shadow-button hover:opacity-90 transition-all text-sm">
+                        <button onClick={() => openChat((slide.cta as { mode: "general" | "quote" }).mode, "home_banner")} className="inline-flex h-11 px-7 items-center gap-2 rounded-lg bg-primary text-primary-foreground font-semibold shadow-button hover:opacity-90 transition-all text-sm">
                           {slide.cta.label} <ArrowRight className="w-4 h-4" />
                         </button>
                       )}
                       {slide.secondaryCta?.type === "chat" && (
                         <button
-                          onClick={() => openChat((slide.secondaryCta as { mode: "general" | "quote" }).mode)}
+                          onClick={() => openChat((slide.secondaryCta as { mode: "general" | "quote" }).mode, "home_banner_secundario")}
                           className="inline-flex h-11 px-7 items-center gap-2 rounded-lg border border-card/40 bg-card/10 text-card font-semibold backdrop-blur-sm hover:bg-card/20 transition-all text-sm"
                         >
                           {slide.secondaryCta.label}
@@ -540,17 +541,22 @@ export default function HomePage() {
         </div>
       </section>
 
+      {/* Datos de la empresa: NIT, direccion y telefono visibles en la portada */}
+      <div className="container mx-auto px-6 pb-14">
+        <EmpresaDatos titulo="Quién le vende: Netpower IT SAS" />
+      </div>
+
       {/* Final CTA */}
       <section className="py-14 bg-surface-dark">
         <div className="container mx-auto px-6 text-center">
           <h2 className="text-2xl md:text-3xl font-extrabold text-surface-dark-foreground mb-3">¿Proyecto grande? Obtén precios especiales</h2>
           <p className="text-surface-dark-foreground/55 mb-7 max-w-md mx-auto text-sm">Cotizamos proyectos de infraestructura TIC, energía solar y más a nivel empresarial</p>
           <div className="flex flex-wrap gap-3 justify-center">
-            <button onClick={() => openChat("quote")} className="inline-flex h-11 px-7 items-center gap-2 rounded-lg bg-primary text-primary-foreground font-semibold shadow-button hover:opacity-90 transition-all text-sm">
+            <button onClick={() => openChat("quote", "home_cta")} className="inline-flex h-11 px-7 items-center gap-2 rounded-lg bg-primary text-primary-foreground font-semibold shadow-button hover:opacity-90 transition-all text-sm">
               Obtener Cotización <ArrowRight className="w-4 h-4" />
             </button>
             <a
-              href="https://wa.me/573504609431?text=Hola,%20necesito%20cotizar%20un%20proyecto%20empresarial"
+              href="https://wa.me/573020105163?text=Hola,%20necesito%20cotizar%20un%20proyecto%20empresarial"
               data-wa-origen="home_cta"
               target="_blank"
               rel="noopener noreferrer"

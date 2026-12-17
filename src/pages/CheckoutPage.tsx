@@ -7,9 +7,9 @@ import { formatCOP, categories, findProductById, decreaseInventory } from "@/dat
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import DataConsentCheckbox from "@/components/DataConsentCheckbox";
-import { aItemGa4, guardarCompraPendiente, trackInicioCheckout } from "@/lib/analytics";
+import { aItemGa4, guardarCompraPendiente, trackInicioCheckout, trackWhatsAppClick } from "@/lib/analytics";
 
-const WHATSAPP = "573504609431";
+const WHATSAPP = "573020105163";
 
 /**
  * Comprobantes de pago.
@@ -263,6 +263,8 @@ export default function CheckoutPage() {
       const waUrl = `https://wa.me/${WHATSAPP}?text=${encodeURIComponent(msg)}`;
 
       clearCart();
+      // window.open no pasa por WhatsAppClickTracker: se mide aqui.
+      trackWhatsAppClick({ origen: "checkout_pedido" });
       window.open(waUrl, "_blank");
 
       toast.success("¡Pedido recibido! Verificaremos tu comprobante.");

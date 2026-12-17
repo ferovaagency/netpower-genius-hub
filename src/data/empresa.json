@@ -1,0 +1,17 @@
+{
+  "_nota": "Datos publicos de la empresa. Una sola fuente para la app (EmpresaDatos.tsx) y para el HTML estatico (scripts/prerender.mjs). Solo datos ya publicados en el sitio: NIT y razon social salen de /legal y /politica-datos; direccion, telefono, correo y horario del footer y /contacto. 'clientes' queda vacio hasta que Netpower apruebe que nombres publicar: con la lista vacia no se muestra nada.",
+  "nombre": "Netpower IT",
+  "razonSocial": "Netpower IT SAS",
+  "nit": "901.881.682-0",
+  "direccion": "AK 7 #156-80, NorthPoint Torre 2, Oficina 1004",
+  "ciudad": "Bogotá",
+  "region": "Bogotá D.C.",
+  "pais": "Colombia",
+  "telefono": "+57 302 010 5163",
+  "telefonoE164": "+573020105163",
+  "email": "aosorio@netpowerit.co",
+  "horario": "Lunes a viernes de 8:00 a.m. a 6:00 p.m. y sábados de 9:00 a.m. a 1:00 p.m.",
+  "mapa": "https://maps.google.com/?q=AK+7+%23156-80+NorthPoint+Torre+2+Oficina+1004+Bogota",
+  "whatsapp": "https://wa.me/573020105163",
+  "clientes": []
+}

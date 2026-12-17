@@ -6,6 +6,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import { z } from "zod";
 import DataConsentCheckbox from "@/components/DataConsentCheckbox";
+import EmpresaDatos from "@/components/EmpresaDatos";
 import { trackCotizacionEnviada } from "@/lib/analytics";
 import { getAttributionForDetails, hasClickId, getCanal } from "@/lib/attribution";
 
@@ -113,6 +114,7 @@ export default function ContactPage() {
           "name": "Contacto — Netpower IT",
           "url": "https://netpowerit.co/contacto",
           "description": "Contáctenos para asesoría en tecnología TIC para empresas en Colombia",
+          "mainEntity": { "@id": "https://netpowerit.co/#organization" },
           "breadcrumb": {
             "@type": "BreadcrumbList",
             "itemListElement": [
@@ -130,13 +132,18 @@ export default function ContactPage() {
           <span className="text-foreground font-medium">Contacto</span>
         </nav>
 
-        <h1 className="text-2xl md:text-3xl font-extrabold text-foreground mb-8">Contacto</h1>
+        <h1 className="text-2xl md:text-3xl font-extrabold text-foreground mb-3">Contacto</h1>
+        <p className="text-muted-foreground leading-relaxed mb-8 max-w-3xl">
+          Escríbanos para cotizar UPS, servidores, equipos de red, licencias o energía solar para su empresa. Puede usar el
+          formulario, WhatsApp o correo; respondemos en menos de 1 hora hábil. Atendemos en nuestra oficina de NorthPoint, en
+          el norte de Bogotá, y despachamos a toda Colombia.
+        </p>
 
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-10">
           <div className="space-y-6">
             {[
               { icon: Mail, label: "Email", value: "aosorio@netpowerit.co", href: "mailto:aosorio@netpowerit.co" },
-              { icon: Phone, label: "Teléfono / WhatsApp", value: "+57 350 460 9431", href: "tel:+573504609431" },
+              { icon: Phone, label: "Teléfono / WhatsApp", value: "+57 302 010 5163", href: "tel:+573020105163" },
               { icon: MapPin, label: "Ubicación", value: "AK 7 #156-80, NorthPoint Torre 2, Oficina 1004, Bogotá", href: "https://maps.google.com/?q=AK+7+%23156-80+NorthPoint+Torre+2+Bogota" },
               { icon: Clock, label: "Horario", value: "Lun-Vie 8am-6pm | Sáb 9am-1pm", href: undefined },
             ].map((item, i) => (
@@ -173,7 +180,7 @@ export default function ContactPage() {
               { id: "name", label: "Nombre", type: "text", placeholder: "Tu nombre completo" },
               { id: "nit_cedula", label: "NIT o Cédula", type: "text", placeholder: "900123456-7 / 1023456789" },
               { id: "email", label: "Email", type: "email", placeholder: "tu@email.com" },
-              { id: "phone", label: "Teléfono", type: "tel", placeholder: "+57 350 460 9431" },
+              { id: "phone", label: "Teléfono", type: "tel", placeholder: "+57 302 010 5163" },
               { id: "city", label: "Ciudad", type: "text", placeholder: "Bogotá" },
             ].map(f => (
               <div key={f.id}>
@@ -212,6 +219,8 @@ export default function ContactPage() {
           </form>
 
         </div>
+
+        <EmpresaDatos className="mt-12" />
       </div>
     </>
   );

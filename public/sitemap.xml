@@ -1,13 +1,16 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- Indice de sitemaps de netpowerit.co.
-     Este archivo ya no lista URLs propias: antes declaraba 17 rutas por su cuenta
-     mientras la funcion generate-sitemap declaraba las mismas mas los productos,
-     y los dos estaban enviados por separado en Search Console. Eso producia URLs
-     declaradas dos veces y una de ellas (/buscar) ya es noindex.
-     Ahora hay un solo punto de entrada, declarado en robots.txt, que apunta al
-     sitemap dinamico. El dinamico es la unica fuente de verdad. -->
-<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-  <sitemap>
-    <loc>https://netpowerit.co/functions/v1/generate-sitemap</loc>
-  </sitemap>
-</sitemapindex>
+<!-- Respaldo de /sitemap.xml. En cada build scripts/prerender.mjs lo reemplaza
+     por el sitemap completo (paginas, categorias, marcas, fichas y blog), que es
+     el unico sitemap del sitio y el unico declarado en robots.txt.
+     Este archivo solo se publica si el build no pudo leer los productos.
+     Antes era un indice hacia /functions/v1/generate-sitemap; esa URL ahora
+     redirige aqui (vercel.json), asi que el respaldo ya no puede apuntar a ella. -->
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url><loc>https://netpowerit.co</loc></url>
+  <url><loc>https://netpowerit.co/tienda</loc></url>
+  <url><loc>https://netpowerit.co/cotizacion</loc></url>
+  <url><loc>https://netpowerit.co/contacto</loc></url>
+  <url><loc>https://netpowerit.co/nosotros</loc></url>
+  <url><loc>https://netpowerit.co/marcas</loc></url>
+  <url><loc>https://netpowerit.co/blog</loc></url>
+</urlset>
