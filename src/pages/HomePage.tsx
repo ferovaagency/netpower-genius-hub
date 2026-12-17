@@ -272,13 +272,13 @@ export default function HomePage() {
                     {currentSlideData.cta.label} <ArrowRight className="w-4 h-4" />
                   </a>
                 ) : (
-                  <button onClick={() => openChat((currentSlideData.cta as { mode: "general" | "quote" }).mode)} className="inline-flex h-11 px-7 items-center gap-2 rounded-lg bg-primary text-primary-foreground font-semibold shadow-button hover:opacity-90 transition-all text-sm">
+                  <button onClick={() => openChat((currentSlideData.cta as { mode: "general" | "quote" }).mode, "home_banner")} className="inline-flex h-11 px-7 items-center gap-2 rounded-lg bg-primary text-primary-foreground font-semibold shadow-button hover:opacity-90 transition-all text-sm">
                     {currentSlideData.cta.label} <ArrowRight className="w-4 h-4" />
                   </button>
                 )}
                 {currentSlideData.secondaryCta?.type === "chat" && (
                   <button
-                    onClick={() => openChat((currentSlideData.secondaryCta as { mode: "general" | "quote" }).mode)}
+                    onClick={() => openChat((currentSlideData.secondaryCta as { mode: "general" | "quote" }).mode, "home_banner_secundario")}
                     className="inline-flex h-11 px-7 items-center gap-2 rounded-lg border border-card/40 bg-card/10 text-card font-semibold backdrop-blur-sm hover:bg-card/20 transition-all text-sm"
                   >
                     {currentSlideData.secondaryCta.label}
@@ -499,7 +499,7 @@ export default function HomePage() {
           <h2 className="text-2xl md:text-3xl font-extrabold text-surface-dark-foreground mb-3">¿Proyecto grande? Obtén precios especiales</h2>
           <p className="text-surface-dark-foreground/55 mb-7 max-w-md mx-auto text-sm">Cotizamos proyectos de infraestructura TIC, energía solar y más a nivel empresarial</p>
           <div className="flex flex-wrap gap-3 justify-center">
-            <button onClick={() => openChat("quote")} className="inline-flex h-11 px-7 items-center gap-2 rounded-lg bg-primary text-primary-foreground font-semibold shadow-button hover:opacity-90 transition-all text-sm">
+            <button onClick={() => openChat("quote", "home_cta")} className="inline-flex h-11 px-7 items-center gap-2 rounded-lg bg-primary text-primary-foreground font-semibold shadow-button hover:opacity-90 transition-all text-sm">
               Obtener Cotización <ArrowRight className="w-4 h-4" />
             </button>
             <a

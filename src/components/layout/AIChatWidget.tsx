@@ -9,7 +9,7 @@ import { useNavigate } from "react-router-dom";
 import { Product } from "@/types/store";
 import { supabase } from "@/integrations/supabase/client";
 import DataConsentCheckbox from "@/components/DataConsentCheckbox";
-import { trackCotizacionEnviada } from "@/lib/analytics";
+import { trackCotizacionEnviada, trackCotizarClick } from "@/lib/analytics";
 import { getAttributionForDetails, hasClickId, getCanal } from "@/lib/attribution";
 
 type Msg = { role: "user" | "assistant"; content: string };
@@ -498,6 +498,8 @@ export default function AIChatWidget() {
 
   const openChat = () => {
     setShowPopup(false);
+    // Solo lo usa la invitacion "Pedir cotizacion": cuenta como intencion de cotizar.
+    trackCotizarClick({ origen: "neti_invitacion" });
     openChatContext();
     sessionStorage.setItem("netpower_chat_shown", "1");
   };

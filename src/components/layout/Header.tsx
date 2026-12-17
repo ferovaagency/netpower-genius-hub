@@ -309,7 +309,7 @@ export default function Header() {
 
           {/* Actions */}
           <div className="flex items-center gap-1 md:gap-2">
-            <button onClick={() => openChat("quote")} className="hidden h-11 items-center gap-1.5 rounded-lg bg-primary px-4 text-sm font-bold text-primary-foreground shadow-button transition-opacity duration-150 hover:opacity-90 active:scale-[0.96] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 lg:inline-flex">
+            <button onClick={() => openChat("quote", "encabezado_cotizar")} className="hidden h-11 items-center gap-1.5 rounded-lg bg-primary px-4 text-sm font-bold text-primary-foreground shadow-button transition-opacity duration-150 hover:opacity-90 active:scale-[0.96] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 lg:inline-flex">
               Cotizar Proyecto
             </button>
 
@@ -418,7 +418,7 @@ export default function Header() {
                 <Phone className="w-4 h-4" /> +57 302 010 5163
               </a>
               <button
-              onClick={() => openChat("quote")}
+              onClick={() => openChat("quote", "menu_movil_cotizar")}
               className="mt-2 py-3 px-4 rounded-lg bg-primary text-primary-foreground text-sm font-semibold text-center w-full">
               
                 Cotizar Proyecto

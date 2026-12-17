@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { trackWhatsAppClick } from "@/lib/analytics";
+import { trackCorreoClick, trackCotizarClick, trackLlamadaClick, trackWhatsAppClick } from "@/lib/analytics";
 import { nuevoRefCode, registrarClicWhatsApp, agregarRefAlEnlace } from "@/lib/whatsapp";
 
 // DEPENDENCIA IMPLICITA, leer antes de tocar los CTA de WhatsApp:
@@ -9,6 +9,30 @@ import { nuevoRefCode, registrarClicWhatsApp, agregarRefAlEnlace } from "@/lib/w
 // Para enriquecer el dato basta con anadir data-wa-origen="..." al <a>.
 const WA_SELECTOR =
   'a[href^="https://wa.me/"], a[href^="https://api.whatsapp.com/"], a[href^="whatsapp:"]';
+
+// Los demas clics de contacto. Mismo truco: un solo listener para todo el sitio.
+// Para dar el origen exacto basta con data-origen="..." en el enlace; si no lo
+// tiene, se deduce de la zona de la pagina (encabezado, pie, menu movil...).
+const TEL_SELECTOR = 'a[href^="tel:"]';
+const MAIL_SELECTOR = 'a[href^="mailto:"]';
+const COTIZAR_SELECTOR = 'a[href="/cotizacion"], a[href^="/cotizacion?"], a[href="/contacto"], a[href^="/contacto?"], a[href="https://netpowerit.co/cotizacion"], a[href="https://netpowerit.co/contacto"]';
+
+/** Zona de la pagina donde esta el enlace, para los que no traen origen. */
+function zona(el: Element): string {
+  if (el.closest("header")) return "encabezado";
+  if (el.closest("footer")) return "pie";
+  if (el.closest("nav")) return "menu";
+  if (el.closest("aside")) return "lateral";
+  return "contenido";
+}
+
+function origenDe(el: Element, prefijo: string): string {
+  return (
+    el.getAttribute("data-origen") ||
+    el.getAttribute("data-wa-origen") ||
+    `${prefijo}_${zona(el)}`
+  );
+}
 
 /** De que producto salio el clic, si salio de una ficha. Se lee del JSON-LD que
  *  ya pinta ProductDetailPage, asi no hay que pasar props por medio sitio. */
@@ -27,10 +51,29 @@ export default function WhatsAppClickTracker() {
     const onClick = (e: MouseEvent) => {
       const target = e.target;
       if (!(target instanceof Element)) return;
+      // El panel admin tiene enlaces a WhatsApp, correo y telefono de clientes:
+      // no son contactos del visitante.
+      if (window.location.pathname.startsWith("/admin")) return;
+      const tel = target.closest(TEL_SELECTOR);
+      if (tel) {
+        trackLlamadaClick({ origen: origenDe(tel, "llamar"), page_path: window.location.pathname });
+        return;
+      }
+      const mail = target.closest(MAIL_SELECTOR);
+      if (mail) {
+        trackCorreoClick({ origen: origenDe(mail, "correo"), page_path: window.location.pathname });
+        return;
+      }
+      const cot = target.closest(COTIZAR_SELECTOR);
+      if (cot) {
+        trackCotizarClick({ origen: origenDe(cot, "enlace"), page_path: window.location.pathname });
+        return;
+      }
+
       const link = target.closest(WA_SELECTOR) as HTMLAnchorElement | null;
       if (!link) return;
 
-      const origen = link.getAttribute("data-wa-origen") || "no_marcado";
+      const origen = link.getAttribute("data-wa-origen") || origenDe(link, "whatsapp");
 
       // Un mismo enlace puede clickearse dos veces; el codigo se genera una sola
       // vez por enlace para que el mensaje y la fila no se desincronicen.

@@ -316,7 +316,7 @@ export default function ProductDetailPage() {
                 </a>
 
                 <button
-                   onClick={() => openChat("quote")}
+                   onClick={() => openChat("quote", "ficha_principal")}
                    className="w-full h-12 rounded-lg border-2 border-primary text-primary font-semibold flex items-center justify-center gap-2 hover:bg-primary hover:text-primary-foreground transition mb-6"
                  >
                    <FileText className="w-5 h-5" /> Solicitar cotización formal
@@ -348,7 +348,7 @@ export default function ProductDetailPage() {
                 </a>
 
                 <button
-                  onClick={() => openChat("quote")}
+                  onClick={() => openChat("quote", "ficha_sin_precio")}
                   className="w-full h-12 rounded-lg border-2 border-primary text-primary font-semibold flex items-center justify-center gap-2 hover:bg-primary hover:text-primary-foreground transition mb-6"
                 >
                   <FileText className="w-5 h-5" /> Solicitar cotización formal
@@ -394,7 +394,7 @@ export default function ProductDetailPage() {
                 </div>
 
                 <div className="flex flex-wrap gap-3 mb-4">
-                  <button onClick={() => openChat("quote")} className="flex-1 h-10 rounded-lg border-2 border-primary text-primary font-semibold text-sm flex items-center justify-center gap-2 hover:bg-primary hover:text-primary-foreground transition">
+                  <button onClick={() => openChat("quote", "ficha_secundario")} className="flex-1 h-10 rounded-lg border-2 border-primary text-primary font-semibold text-sm flex items-center justify-center gap-2 hover:bg-primary hover:text-primary-foreground transition">
                     <FileText className="w-4 h-4" /> Solicitar cotización
                   </button>
                   <a
@@ -528,7 +528,7 @@ export default function ProductDetailPage() {
             </div>
             <div className="mt-4 flex flex-wrap gap-3">
               <button
-                onClick={() => openChat("quote")}
+                onClick={() => openChat("quote", "ficha_faq")}
                 className="h-11 px-5 rounded-lg bg-primary text-primary-foreground font-semibold text-sm flex items-center gap-2 hover:opacity-90 transition"
               >
                 <FileText className="w-4 h-4" /> ¿Otra duda? Cotiza y pregunta

@@ -44,7 +44,7 @@ export default function QuotePage() {
               <p className="text-sm text-muted-foreground mb-6 flex-1">{t.desc}</p>
               <button
                 type="button"
-                onClick={() => openChat("quote")}
+                onClick={() => openChat("quote", `cotizador_${t.slug}`)}
                 className="self-start inline-flex items-center gap-1.5 text-sm font-semibold text-primary group-hover:text-secondary transition"
               >
                 Iniciar cotización <ArrowRight className="w-4 h-4" />
@@ -62,7 +62,7 @@ export default function QuotePage() {
           </ol>
           <button
             type="button"
-            onClick={() => openChat("quote")}
+            onClick={() => openChat("quote", "cotizador_principal")}
             className="inline-flex h-11 px-7 items-center gap-2 rounded-lg bg-primary text-primary-foreground text-sm font-semibold shadow-button hover:opacity-90 transition-all"
           >
             <MessageCircle className="w-4 h-4" /> Cotizar con Neti
