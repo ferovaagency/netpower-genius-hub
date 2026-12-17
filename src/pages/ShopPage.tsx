@@ -7,6 +7,7 @@ import { brands, categories } from "@/data/store-data";
 import { fetchAllProducts, puntajeVitrina } from "@/hooks/useProducts";
 import { CATEGORIAS_SEO } from "@/data/categorias-seo";
 import { buscarSubcategoria, coincideSubcategoria, rutaSubcategoria, subcategoriasDe } from "@/lib/subcategorias";
+import { useChat } from "@/contexts/ChatContext";
 import NotFound from "./NotFound";
 import type { Product } from "@/types/store";
 
@@ -44,6 +45,7 @@ export default function ShopPage() {
   // Filtra por el nombre del producto, no por una tabla de la base.
   const activeSub = slugParam && subParam ? buscarSubcategoria(slugParam, subParam) : undefined;
   const navigate = useNavigate();
+  const { openChat } = useChat();
   const legacyCatParam = searchParams.get("categoria");
   const queryParam = searchParams.get("q") || "";
   // La home, el pie de pagina y /marcas enlazan a /tienda?marca=<slug>.
@@ -270,6 +272,25 @@ export default function ShopPage() {
           <div>
             <h1 className="text-2xl font-extrabold md:text-3xl">{pageH1}</h1>
             <p className="mt-1 max-w-2xl text-sm text-muted-foreground">{pageIntro}</p>
+            {/* Llamado a cotizar visible arriba en categorias y subcategorias:
+                la venta B2B llega por cotizacion, no por el carrito. Es texto y
+                botones de alto fijo que no dependen de datos async, asi que no
+                mueve el contenido (CLS). */}
+            {activeCategory && (
+              <div className="mt-3 flex flex-wrap items-center gap-2">
+                <span className="text-sm font-medium text-foreground">¿Compras para tu empresa o varias unidades? Te enviamos cotización con NIT.</span>
+                <button type="button" onClick={() => openChat("quote", `categoria_${activeSub ? `${activeCategory.slug}_${activeSub.slug}` : activeCategory.slug}`)}
+                  className="inline-flex h-9 items-center rounded-lg bg-primary px-3 text-sm font-bold text-primary-foreground hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2">
+                  Pedir cotización
+                </button>
+                <a href={`https://wa.me/573020105163?text=${encodeURIComponent(`Hola, quiero cotizar ${activeSub?.name || activeCategory.name}`)}`}
+                  data-wa-origen={`categoria_${activeSub ? `${activeCategory.slug}_${activeSub.slug}` : activeCategory.slug}`}
+                  target="_blank" rel="noopener noreferrer"
+                  className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-success px-3 text-sm font-bold text-success-foreground hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-success focus-visible:ring-offset-2">
+                  <MessageCircle className="h-4 w-4" />WhatsApp
+                </a>
+              </div>
+            )}
           </div>
           <div className="flex w-full flex-col gap-2 sm:flex-row lg:w-auto">
             <div className="relative min-w-0 sm:flex-1 lg:w-80">
@@ -330,7 +351,7 @@ export default function ShopPage() {
             <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3">{Array.from({ length: 6 }).map((_, index) => <div key={index} className="overflow-hidden rounded-xl border border-border bg-card" aria-hidden="true"><div className="aspect-square animate-pulse bg-muted" /><div className="space-y-3 p-4"><div className="h-3 w-1/3 animate-pulse rounded bg-muted" /><div className="h-4 w-full animate-pulse rounded bg-muted" /><div className="h-10 w-full animate-pulse rounded bg-muted" /></div></div>)}</div>
           </> : loadError ? <div className="rounded-xl border border-border bg-card px-6 py-16 text-center">
             <h2 className="text-lg font-bold">No pudimos cargar el catálogo</h2><p className="mx-auto mt-2 max-w-md text-sm text-muted-foreground">Intenta recargar la página. Si el problema continúa, te ayudamos a encontrar el producto por WhatsApp.</p>
-            <a href="https://wa.me/573020105163" target="_blank" rel="noopener noreferrer" className="mt-5 inline-flex h-11 items-center gap-2 rounded-lg bg-success px-5 text-sm font-bold text-success-foreground hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-success focus-visible:ring-offset-2"><MessageCircle className="h-4 w-4" />Hablar con un asesor</a>
+            <a href="https://wa.me/573020105163" data-wa-origen="tienda_error_carga" target="_blank" rel="noopener noreferrer" className="mt-5 inline-flex h-11 items-center gap-2 rounded-lg bg-success px-5 text-sm font-bold text-success-foreground hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-success focus-visible:ring-offset-2"><MessageCircle className="h-4 w-4" />Hablar con un asesor</a>
           </div> : filtered.length > 0 ? <>
             <p className="mb-4 text-sm text-muted-foreground"><strong className="font-bold tabular-nums text-foreground">{filtered.length}</strong> {filtered.length === 1 ? "producto encontrado" : "productos encontrados"}</p>
             <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3">{filtered.map((product) => <ProductCard key={product.id} product={product} />)}</div>
