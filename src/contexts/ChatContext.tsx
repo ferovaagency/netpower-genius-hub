@@ -1,10 +1,12 @@
 import { createContext, useContext, useState, useCallback, type ReactNode } from "react";
+import { trackCotizarClick } from "@/lib/analytics";
 
 
 interface ChatContextType {
   isOpen: boolean;
   mode: "general" | "quote";
-  openChat: (mode?: "general" | "quote") => void;
+  /** `origen` nombra el boton que abrio el chat; solo se mide en modo cotizacion. */
+  openChat: (mode?: "general" | "quote", origen?: string) => void;
   closeChat: () => void;
   toggleChat: () => void;
 }
@@ -15,7 +17,8 @@ export function ChatProvider({ children }: { children: ReactNode }) {
   const [isOpen, setIsOpen] = useState(false);
   const [mode, setMode] = useState<"general" | "quote">("general");
 
-  const openChat = useCallback((m: "general" | "quote" = "general") => {
+  const openChat = useCallback((m: "general" | "quote" = "general", origen?: string) => {
+    if (m === "quote") trackCotizarClick({ origen: origen || "neti_no_marcado" });
     setMode(m);
     setIsOpen(true);
   }, []);

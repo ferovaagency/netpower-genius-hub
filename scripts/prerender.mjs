@@ -22,6 +22,7 @@ import { execSync } from "node:child_process";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { SUBCATEGORIAS, coincideSubcategoria, rutaSubcategoria } from "../src/lib/subcategorias.js";
+import { PRODUCTOS_POR_ARTICULO, precioVenta, productosParaArticulo } from "../src/lib/blog-productos.js";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const DIST = path.join(ROOT, "dist");
@@ -418,7 +419,20 @@ function faqDeArticulo(html) {
     .filter((f) => f.question && f.answer);
 }
 
-function blogBody(post) {
+/** Fichas con precio del articulo (src/lib/blog-productos.js), igual que en
+ *  BlogPostPage: asi Google ve los precios y los enlaces sin ejecutar JS. */
+function preciosDeArticulo(post, products) {
+  const elegidos = productosParaArticulo(post.slug, products);
+  if (!elegidos.length) return "";
+  const items = elegidos
+    .map((p) => `<li><a href="/producto/${esc(p.slug)}">${esc(p.name)}</a> — $${precioVenta(p).toLocaleString("es-CO")} COP</li>`)
+    .join("");
+  return `<section><h2>${esc(PRODUCTOS_POR_ARTICULO[post.slug].titulo)}</h2>` +
+    `<p>Precios del catálogo de Netpower IT con IVA incluido. Para varias unidades o factura a nombre de tu empresa, pide la cotización.</p>` +
+    `<ul>${items}</ul></section>`;
+}
+
+function blogBody(post, products = []) {
   return [
     `<nav aria-label="Ruta"><a href="/">Inicio</a> / <a href="/blog">Blog</a> / <span>${esc(post.h1)}</span></nav>`,
     `<main><article><h1>${esc(post.h1)}</h1>`,
@@ -430,6 +444,7 @@ function blogBody(post) {
     post.frase_inicial ? `<p><strong>${esc(stripTags(post.frase_inicial))}</strong></p>` : "",
     limpiarHtml(post.contenido_html),
     limpiarHtml(post.cierre_html),
+    preciosDeArticulo(post, products),
     `<p><a href="https://wa.me/573020105163">Hablar con un asesor por WhatsApp</a> · <a href="/cotizacion">Pedir cotización</a></p>`,
     `</article></main>`,
   ].join("");
@@ -1254,7 +1269,7 @@ async function main() {
           ],
         },
       ],
-    }), blogBody(post)));
+    }), blogBody(post, products)));
     anunciar(`/blog/${post.slug}`, post.updated_at, post.fecha_publicacion);
     refrescarLastmod("/blog", post.updated_at, post.fecha_publicacion);
     written++;

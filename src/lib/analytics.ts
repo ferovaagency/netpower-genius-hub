@@ -37,8 +37,22 @@ type EventMap = {
      *  envian: no hay un valor por cotizacion definido. */
     value?: number;
     currency?: Currency;
+    /** Pagina donde se completo el lead (para Neti, donde se abrio el chat). */
+    page_path?: string;
+    /** Primera pagina de la visita: la que trajo a la persona desde Google. */
+    pagina_entrada?: string;
   };
-  whatsapp_click: { origen: string; page_path: string };
+  /** Clics de contacto. Todos llevan de donde salio el clic (`origen`), en que
+   *  pagina estaba la persona (`page_path`) y por que pagina entro al sitio
+   *  (`pagina_entrada`). Con eso se responde "que paginas generan contactos". */
+  whatsapp_click: ContactoParams;
+  /** Clic en un enlace tel:. */
+  phone_click: ContactoParams;
+  /** Clic en un enlace mailto:. */
+  email_click: ContactoParams;
+  /** Intencion de cotizar: abrir a Neti en modo cotizacion o ir a /cotizacion
+   *  o /contacto. El lead completo sigue siendo `generate_lead`. */
+  cotizar_click: ContactoParams;
   /** Nombre estandar de GA4: la propiedad ya lo trae marcado como evento clave
    *  y alimenta los informes de Monetizacion con transaction_id + value +
    *  currency. Los informes por producto necesitan ademas un arreglo `items[]`
@@ -59,13 +73,18 @@ type EventMap = {
   };
 };
 
+type ContactoParams = { origen: string; page_path: string; pagina_entrada?: string };
+
 export type AnalyticsEventName = keyof EventMap;
 type Params<K extends AnalyticsEventName> = EventMap[K];
 
 const PARAM_ALLOWLIST: Record<AnalyticsEventName, readonly string[]> = {
   page_view: ["page_path", "page_location"],
-  generate_lead: ["lead_source", "utm_source", "utm_medium", "utm_campaign", "tiene_gclid", "value", "currency"],
-  whatsapp_click: ["origen", "page_path"],
+  generate_lead: ["lead_source", "utm_source", "utm_medium", "utm_campaign", "tiene_gclid", "value", "currency", "page_path", "pagina_entrada"],
+  whatsapp_click: ["origen", "page_path", "pagina_entrada"],
+  phone_click: ["origen", "page_path", "pagina_entrada"],
+  email_click: ["origen", "page_path", "pagina_entrada"],
+  cotizar_click: ["origen", "page_path", "pagina_entrada"],
   view_item: ["currency", "value", "items"],
   add_to_cart: ["currency", "value", "items"],
   begin_checkout: ["currency", "value", "items"],
@@ -178,7 +197,7 @@ function sanitize(
       continue;
     }
     if (typeof value === "string") {
-      const cleaned = key.startsWith("page_") ? stripQuery(value) : value;
+      const cleaned = key.startsWith("page_") || key === "pagina_entrada" ? stripQuery(value) : value;
       if (PII_PATTERNS.some((re) => re.test(cleaned))) continue;
       out[key] = cleaned.slice(0, MAX_STRING);
     }
@@ -278,6 +297,7 @@ const env = (import.meta as unknown as { env?: Record<string, string> }).env ?? 
 const ADS_CONVERSIONES = {
   cotizacion: env.VITE_ADS_CONV_COTIZACION ?? "",
   whatsapp: env.VITE_ADS_CONV_WHATSAPP ?? "",
+  llamada: env.VITE_ADS_CONV_LLAMADA ?? "",
   compra: env.VITE_ADS_CONV_COMPRA ?? "",
 } as const;
 
@@ -295,8 +315,35 @@ function enviarConversionAds(
   }
 }
 
+/** Ruta (sin query) de la primera pagina de la visita, leida de la atribucion
+ *  guardada en el primer aterrizaje. Vacia si no hay registro. */
+function paginaEntrada(): string | undefined {
+  try {
+    if (typeof window === "undefined") return undefined;
+    for (const nombre of ["localStorage", "sessionStorage"] as const) {
+      const crudo = window[nombre]?.getItem("npit_attr_v1");
+      if (!crudo) continue;
+      const lp = (JSON.parse(crudo) as { data?: { landing_page?: string } })?.data?.landing_page;
+      if (typeof lp === "string" && lp) return stripQuery(lp).split("?")[0];
+    }
+  } catch { /* sin atribucion */ }
+  return undefined;
+}
+
+function paginaActual(): string {
+  try {
+    return typeof window === "undefined" ? "" : window.location.pathname;
+  } catch {
+    return "";
+  }
+}
+
 export function trackCotizacionEnviada(p: Params<"generate_lead">): void {
-  send("generate_lead", p);
+  send("generate_lead", {
+    ...p,
+    page_path: p.page_path || paginaActual(),
+    pagina_entrada: p.pagina_entrada || paginaEntrada(),
+  });
   // La cotizacion es la conversion principal: en UPS de ticket alto nadie paga
   // con tarjeta, pide cotizacion. La compra llega despues y por otro canal.
   // Nota: `generate_lead` es un evento *recomendado*, no uno que GA4 marque
@@ -304,9 +351,32 @@ export function trackCotizacionEnviada(p: Params<"generate_lead">): void {
   enviarConversionAds("cotizacion");
 }
 
-export function trackWhatsAppClick(p: Params<"whatsapp_click">): void {
-  send("whatsapp_click", p);
+type ClicContacto = { origen: string; page_path?: string };
+
+function conContexto(p: ClicContacto): ContactoParams {
+  return {
+    origen: p.origen || "no_marcado",
+    page_path: p.page_path || paginaActual(),
+    pagina_entrada: paginaEntrada(),
+  };
+}
+
+export function trackWhatsAppClick(p: ClicContacto): void {
+  send("whatsapp_click", conContexto(p));
   enviarConversionAds("whatsapp");
+}
+
+export function trackLlamadaClick(p: ClicContacto): void {
+  send("phone_click", conContexto(p));
+  enviarConversionAds("llamada");
+}
+
+export function trackCorreoClick(p: ClicContacto): void {
+  send("email_click", conContexto(p));
+}
+
+export function trackCotizarClick(p: ClicContacto): void {
+  send("cotizar_click", conContexto(p));
 }
 
 /** Idempotente por transaction_id: recargar la confirmacion no duplica la compra. */

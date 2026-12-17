@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import logoImg from "@/assets/logo-netpower-it.png";
 import anaMariaPhoto from "@/assets/team/ana-maria-osorio.png";
+import { trackWhatsAppClick } from "@/lib/analytics";
 
 const contact = {
   name: "Ana María Osorio",
@@ -71,6 +72,8 @@ export default function VCardNetpower() {
   const openWhatsApp = () => {
     const intro = visitorName.trim() ? `Hola Ana María, soy ${visitorName.trim()}.` : "Hola Ana María.";
     const message = encodeURIComponent(`${intro} Fue un gusto conocerte. Sigamos en contacto.`);
+    // window.open no pasa por WhatsAppClickTracker: se mide aqui.
+    trackWhatsAppClick({ origen: "tarjeta_digital" });
     window.open(`https://wa.me/${contact.whatsapp}?text=${message}`, "_blank", "noopener,noreferrer");
   };
 
