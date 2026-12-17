@@ -4,6 +4,23 @@
    index.css -> fonts.googleapis.com -> fonts.gstatic.com.
    Ahora se declara en index.html, donde se descubre en el primer parseo. */
 
+/* Respaldo de Montserrat con sus medidas. Google Fonts sirve la fuente con
+   display=swap: el texto se pinta primero con la fuente del sistema y luego
+   cambia a Montserrat, que es más ancha. Ese cambio hacía que los títulos del
+   hero y de las secciones pasaran a más líneas y empujaran la página (CLS).
+   Con size-adjust y los overrides, Arial/Roboto ocupan casi lo mismo que
+   Montserrat y el cambio de fuente ya no mueve nada.
+   Medidas de @capsizecss/metrics: Montserrat xWidthAvg 503/1000,
+   ascent 968, descent -251; Arial 913/2048 y Roboto 911/2048. */
+@font-face {
+  font-family: "Montserrat Fallback";
+  src: local("Arial"), local("ArialMT"), local("Liberation Sans"), local("LiberationSans"), local("Helvetica"), local("Roboto"), local("Roboto-Regular");
+  size-adjust: 112.9%;
+  ascent-override: 85.7%;
+  descent-override: 22.2%;
+  line-gap-override: 0%;
+}
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;

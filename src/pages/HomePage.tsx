@@ -79,9 +79,35 @@ const slides: Slide[] = [
   },
 ];
 
+// Tarjeta vacía con las mismas medidas que ProductCard (imagen cuadrada, SKU,
+// nombre de dos líneas, descripción, precio, botón y pie). Solo reserva el
+// espacio mientras cargan los destacados.
+function ProductCardSkeleton() {
+  return (
+    <div aria-hidden="true" className="flex h-full flex-col overflow-hidden rounded-xl border border-border bg-card">
+      <div className="aspect-square animate-pulse bg-muted/50" />
+      <div className="flex flex-1 flex-col gap-2 p-4">
+        <div className="h-4 w-24 rounded bg-muted" />
+        <div className="h-11 rounded bg-muted" />
+        <div className="h-9 rounded bg-muted/60" />
+        <div className="mt-auto pt-3">
+          <div className="h-12 w-32 rounded bg-muted" />
+        </div>
+        <div className="mt-3 h-11 rounded-lg bg-muted" />
+        <div className="mt-1 border-t border-border pt-2">
+          <div className="mx-auto h-4 w-40 rounded bg-muted/60" />
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export default function HomePage() {
   const { openChat } = useChat();
   const [featuredProducts, setFeaturedProducts] = useState<any[]>([]);
+  // Mientras llegan los destacados se pintan 8 tarjetas vacías del mismo alto,
+  // para que la barra de confianza y las categorías no salten al aparecer.
+  const [cargandoDestacados, setCargandoDestacados] = useState(true);
   const [homeBrands, setHomeBrands] = useState<{ id: string; slug: string; name: string; logo_url: string | null }[]>([]);
   const [homePosts, setHomePosts] = useState<{ slug: string; h1: string; resumen_intro: string | null; industria: string | null }[]>([]);
   const [currentSlide, setCurrentSlide] = useState(0);
@@ -129,7 +155,11 @@ export default function HomePage() {
         .order("created_at", { ascending: false })
         .limit(40);
 
-      if (error || !data || cancelled) return;
+      if (cancelled) return;
+      if (error || !data) {
+        setCargandoDestacados(false);
+        return;
+      }
 
       // En el home van primero las fichas que se pueden comprar ya (precio y
       // foto); "featured" desempata. Las de "Consultar precio" quedan al final.
@@ -148,6 +178,7 @@ export default function HomePage() {
         specs: {}, metaTitle: "", metaDesc: "",
         active: true, featured: r.featured ?? false,
       })));
+      setCargandoDestacados(false);
     };
 
     // Conteo por categoría: solo la columna `category`.
@@ -182,8 +213,8 @@ export default function HomePage() {
     productCount: categoryCounts[category.name] ?? 0,
   }));
 
-  const currentSlideData = slides[currentSlide];
-  const isForzaSlide = currentSlideData.layout === "forza";
+  // Solo para ubicar las flechas: en Forza van arriba a la derecha.
+  const isForzaSlide = slides[currentSlide].layout === "forza";
 
 
   return (
@@ -218,81 +249,101 @@ export default function HomePage() {
         ))}
 
 
-        <div className={`container mx-auto px-6 relative z-10 self-stretch flex ${isForzaSlide ? "items-end pt-16 pb-8 md:pb-10" : "items-center py-20 md:py-24"}`}>
-          <div>
-            <motion.div
-              key={currentSlide}
-              initial="hidden"
-              animate="visible"
-              variants={{ visible: { transition: { staggerChildren: 0.1 } } }}
-              className={isForzaSlide ? "max-w-lg" : "max-w-xl"}
-            >
-              {currentSlideData.badge && (
-                <motion.span
-                  variants={fadeUp}
-                  className="inline-block bg-secondary text-secondary-foreground font-black text-2xl md:text-3xl px-5 py-1.5 rounded-full mb-5 animate-pulse shadow-lg"
-                >
-                  {currentSlideData.badge}
-                </motion.span>
-              )}
-              {!currentSlideData.badge && !isForzaSlide && (
-                <motion.div variants={fadeUp} className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-primary/15 backdrop-blur-sm border border-primary/25 text-primary text-xs font-semibold mb-5">
-                  {currentSlideData.layout === "navidad" ? (
-                    <><Gift className="w-3 h-3" aria-hidden="true" /> Feliz Navidad</>
-                  ) : (
-                    <><CheckCircle className="w-3 h-3" /> Distribuidores autorizados</>
-                  )}
-                </motion.div>
-              )}
-              <motion.h1 variants={fadeUp} className={`font-extrabold text-card leading-tight mb-4 ${isForzaSlide ? "text-2xl md:text-3xl" : "text-3xl md:text-4xl lg:text-5xl"}`}>
-                {currentSlideData.titleParts[0]}
-                <span className="text-primary">{currentSlideData.titleParts[1]}</span>
-                {currentSlideData.titleParts[2]}
-              </motion.h1>
-              {isForzaSlide ? (
-                <motion.div variants={fadeUp} className="flex flex-wrap gap-2.5 mb-7">
-                  {forzaChips.map((chip) => (
-                    <span key={chip.label} className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg bg-card/10 backdrop-blur-sm border border-card/20 text-card text-xs md:text-sm font-semibold">
-                      <chip.icon className="w-4 h-4 text-primary shrink-0" /> {chip.label}
-                    </span>
-                  ))}
-                </motion.div>
-              ) : (
-                <motion.p variants={fadeUp} className="text-base text-card/80 mb-7 max-w-md leading-relaxed">
-                  {currentSlideData.subtitle}
-                </motion.p>
-              )}
-              <motion.div variants={fadeUp} className="flex flex-wrap gap-3">
-                {currentSlideData.cta.type === "link" ? (
-                  <Link to={(currentSlideData.cta as { to: string }).to} className="inline-flex h-11 px-7 items-center gap-2 rounded-lg bg-primary text-primary-foreground font-semibold shadow-button hover:opacity-90 transition-all text-sm">
-                    {currentSlideData.cta.label} <ArrowRight className="w-4 h-4" />
-                  </Link>
-                ) : currentSlideData.cta.type === "external" ? (
-                  <a href={(currentSlideData.cta as { href: string }).href} target="_blank" rel="noopener noreferrer" className="inline-flex h-11 px-7 items-center gap-2 rounded-lg bg-primary text-primary-foreground font-semibold shadow-button hover:opacity-90 transition-all text-sm">
-                    {currentSlideData.cta.label} <ArrowRight className="w-4 h-4" />
-                  </a>
-                ) : (
-                  <button onClick={() => openChat((currentSlideData.cta as { mode: "general" | "quote" }).mode, "home_banner")} className="inline-flex h-11 px-7 items-center gap-2 rounded-lg bg-primary text-primary-foreground font-semibold shadow-button hover:opacity-90 transition-all text-sm">
-                    {currentSlideData.cta.label} <ArrowRight className="w-4 h-4" />
-                  </button>
-                )}
-                {currentSlideData.secondaryCta?.type === "chat" && (
-                  <button
-                    onClick={() => openChat((currentSlideData.secondaryCta as { mode: "general" | "quote" }).mode, "home_banner_secundario")}
-                    className="inline-flex h-11 px-7 items-center gap-2 rounded-lg border border-card/40 bg-card/10 text-card font-semibold backdrop-blur-sm hover:bg-card/20 transition-all text-sm"
+        {/* Textos del carrusel. Los de todos los slides se pintan apilados en la
+            misma celda de la grilla y solo el activo queda visible; los demás
+            ocupan su espacio con visibility:hidden. Así el alto del hero es el
+            del slide más alto desde el primer pintado y no cambia al rotar.
+            Antes solo existía el texto del slide activo: al pasar de Forza
+            (texto corto) a Navidad o Tienda (insignia, párrafo y sellos de pago)
+            el hero crecía y empujaba toda la página hacia abajo, que es lo que
+            PageSpeed medía como CLS en móvil. */}
+        <div className="relative z-10 grid w-full self-stretch">
+          {slides.map((slide, idx) => {
+            const activo = idx === currentSlide;
+            const esForza = slide.layout === "forza";
+            // Un solo H1 en la página: el del slide visible.
+            const Titulo = activo ? motion.h1 : motion.p;
+            return (
+              <div
+                key={idx}
+                className={`col-start-1 row-start-1 container mx-auto px-6 flex ${esForza ? "items-end pt-16 pb-8 md:pb-10" : "items-center py-20 md:py-24"} ${activo ? "" : "invisible"}`}
+              >
+                <div>
+                  <motion.div
+                    key={activo ? `activo-${currentSlide}` : `oculto-${idx}`}
+                    initial={activo ? "hidden" : false}
+                    animate="visible"
+                    variants={{ visible: { transition: { staggerChildren: 0.1 } } }}
+                    className={esForza ? "max-w-lg" : "max-w-xl"}
                   >
-                    {currentSlideData.secondaryCta.label}
-                  </button>
-                )}
-              </motion.div>
-              {!isForzaSlide && (
-                <motion.div variants={fadeUp} className="mt-5">
-                  <TrustBadges />
-                </motion.div>
-              )}
-            </motion.div>
-
-          </div>
+                    {slide.badge && (
+                      <motion.span
+                        variants={fadeUp}
+                        className="inline-block bg-secondary text-secondary-foreground font-black text-2xl md:text-3xl px-5 py-1.5 rounded-full mb-5 animate-pulse shadow-lg"
+                      >
+                        {slide.badge}
+                      </motion.span>
+                    )}
+                    {!slide.badge && !esForza && (
+                      <motion.div variants={fadeUp} className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-primary/15 backdrop-blur-sm border border-primary/25 text-primary text-xs font-semibold mb-5">
+                        {slide.layout === "navidad" ? (
+                          <><Gift className="w-3 h-3" aria-hidden="true" /> Feliz Navidad</>
+                        ) : (
+                          <><CheckCircle className="w-3 h-3" /> Distribuidores autorizados</>
+                        )}
+                      </motion.div>
+                    )}
+                    <Titulo variants={fadeUp} className={`font-extrabold text-card leading-tight mb-4 ${esForza ? "text-2xl md:text-3xl" : "text-3xl md:text-4xl lg:text-5xl"}`}>
+                      {slide.titleParts[0]}
+                      <span className="text-primary">{slide.titleParts[1]}</span>
+                      {slide.titleParts[2]}
+                    </Titulo>
+                    {esForza ? (
+                      <motion.div variants={fadeUp} className="flex flex-wrap gap-2.5 mb-7">
+                        {forzaChips.map((chip) => (
+                          <span key={chip.label} className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg bg-card/10 backdrop-blur-sm border border-card/20 text-card text-xs md:text-sm font-semibold">
+                            <chip.icon className="w-4 h-4 text-primary shrink-0" /> {chip.label}
+                          </span>
+                        ))}
+                      </motion.div>
+                    ) : (
+                      <motion.p variants={fadeUp} className="text-base text-card/80 mb-7 max-w-md leading-relaxed">
+                        {slide.subtitle}
+                      </motion.p>
+                    )}
+                    <motion.div variants={fadeUp} className="flex flex-wrap gap-3">
+                      {slide.cta.type === "link" ? (
+                        <Link to={slide.cta.to} className="inline-flex h-11 px-7 items-center gap-2 rounded-lg bg-primary text-primary-foreground font-semibold shadow-button hover:opacity-90 transition-all text-sm">
+                          {slide.cta.label} <ArrowRight className="w-4 h-4" />
+                        </Link>
+                      ) : slide.cta.type === "external" ? (
+                        <a href={slide.cta.href} target="_blank" rel="noopener noreferrer" className="inline-flex h-11 px-7 items-center gap-2 rounded-lg bg-primary text-primary-foreground font-semibold shadow-button hover:opacity-90 transition-all text-sm">
+                          {slide.cta.label} <ArrowRight className="w-4 h-4" />
+                        </a>
+                      ) : (
+                        <button onClick={() => openChat((slide.cta as { mode: "general" | "quote" }).mode, "home_banner")} className="inline-flex h-11 px-7 items-center gap-2 rounded-lg bg-primary text-primary-foreground font-semibold shadow-button hover:opacity-90 transition-all text-sm">
+                          {slide.cta.label} <ArrowRight className="w-4 h-4" />
+                        </button>
+                      )}
+                      {slide.secondaryCta?.type === "chat" && (
+                        <button
+                          onClick={() => openChat((slide.secondaryCta as { mode: "general" | "quote" }).mode, "home_banner_secundario")}
+                          className="inline-flex h-11 px-7 items-center gap-2 rounded-lg border border-card/40 bg-card/10 text-card font-semibold backdrop-blur-sm hover:bg-card/20 transition-all text-sm"
+                        >
+                          {slide.secondaryCta.label}
+                        </button>
+                      )}
+                    </motion.div>
+                    {!esForza && (
+                      <motion.div variants={fadeUp} className="mt-5">
+                        <TrustBadges />
+                      </motion.div>
+                    )}
+                  </motion.div>
+                </div>
+              </div>
+            );
+          })}
         </div>
 
         {/* Indicadores */}
@@ -337,9 +388,11 @@ export default function HomePage() {
             </Link>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-            {featuredProducts.slice(0, 8).map((p: any) =>
-            <ProductCard key={p.id} product={p} />
-            )}
+            {cargandoDestacados
+              ? Array.from({ length: 8 }, (_, i) => <ProductCardSkeleton key={i} />)
+              : featuredProducts.slice(0, 8).map((p: any) =>
+                <ProductCard key={p.id} product={p} />
+              )}
           </div>
         </div>
       </section>
