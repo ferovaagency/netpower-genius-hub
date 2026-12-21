@@ -4,8 +4,9 @@ import { ShoppingCart, Search, Menu, X, Phone, ChevronDown, ExternalLink } from 
 import { useCart } from "@/contexts/CartContext";
 import { useChat } from "@/contexts/ChatContext";
 
-import { supabase } from "@/integrations/supabase/client";
-import { motion, AnimatePresence } from "framer-motion";
+import { getSupabase } from "@/integrations/supabase/lazy";
+// Sin framer-motion (21 dic 2026): las aperturas usan animaciones CSS de
+// tailwindcss-animate para sacar esa libreria del bundle principal.
 
 // q lleva a /buscar; path, a una pagina propia (subcategoria con URL indexable).
 type SubCat = { label: string; q?: string; path?: string };
@@ -123,6 +124,7 @@ export default function Header() {
     const timer = setTimeout(async () => {
       setSearching(true);
       const term = `%${query}%`;
+      const supabase = await getSupabase();
       const { data } = await supabase
         .from("products")
         .select("id, slug, name, price, sale_price, images, sku, brand, short_description")
@@ -179,14 +181,9 @@ export default function Header() {
                 className="flex items-center gap-1.5 rounded-sm py-2 text-sm font-semibold text-foreground transition-colors duration-150 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40">
                 Categorías <ChevronDown className={`w-3.5 h-3.5 transition-transform ${catOpen ? "rotate-180" : ""}`} />
               </button>
-              <AnimatePresence initial={false}>
-                {catOpen &&
-                <motion.div
-                  initial={{ opacity: 0, y: -6 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: -6 }}
-                  transition={{ duration: 0.15 }}
-                  className="absolute left-0 top-full z-50 grid w-[680px] grid-cols-5 gap-3 rounded-xl border border-border bg-card p-4 shadow-elevated">
+              {catOpen &&
+                <div
+                  className="animate-in fade-in slide-in-from-top-1 duration-150 absolute left-0 top-full z-50 grid w-[680px] grid-cols-5 gap-3 rounded-xl border border-border bg-card p-4 shadow-elevated">
                     {categoryMenu.map((parent) => (
                       <div key={parent.slug} className="flex flex-col">
                         <Link
@@ -211,9 +208,8 @@ export default function Header() {
                         </ul>
                       </div>
                     ))}
-                  </motion.div>
+                  </div>
                 }
-              </AnimatePresence>
             </div>
 
             {navLinks.slice(2).map((l) =>
@@ -334,13 +330,9 @@ export default function Header() {
       </div>
 
       {/* Mobile menu */}
-      <AnimatePresence initial={false}>
-        {mobileOpen &&
-        <motion.div
-          initial={{ height: 0, opacity: 0 }}
-          animate={{ height: "auto", opacity: 1 }}
-          exit={{ height: 0, opacity: 0 }}
-          className="max-h-[calc(100vh-7rem)] overflow-y-auto border-b border-border bg-card xl:hidden">
+      {mobileOpen &&
+        <div
+          className="animate-in fade-in slide-in-from-top-2 duration-200 max-h-[calc(100vh-7rem)] overflow-y-auto border-b border-border bg-card xl:hidden">
           
             <nav className="flex flex-col p-5 gap-1">
               {navLinks.map((l) =>
@@ -424,18 +416,13 @@ export default function Header() {
                 Cotizar Proyecto
               </button>
             </nav>
-          </motion.div>
+          </div>
         }
-      </AnimatePresence>
 
       {/* Mobile search */}
-      <AnimatePresence initial={false}>
-        {searchOpen &&
-        <motion.div
-          initial={{ height: 0, opacity: 0 }}
-          animate={{ height: "auto", opacity: 1 }}
-          exit={{ height: 0, opacity: 0 }}
-          className="md:hidden border-b border-border overflow-hidden bg-card p-4">
+      {searchOpen &&
+        <div
+          className="animate-in fade-in slide-in-from-top-2 duration-200 md:hidden border-b border-border overflow-hidden bg-card p-4">
           
             <form onSubmit={(e) => { e.preventDefault(); goSearch(); }} className="relative">
               <button type="submit" aria-label="Buscar" className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground">
@@ -449,9 +436,8 @@ export default function Header() {
               autoFocus
               className="w-full h-10 pl-10 pr-4 rounded-lg border border-border bg-muted/50 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/40" />
             </form>
-          </motion.div>
+          </div>
         }
-      </AnimatePresence>
     </header>);
 
 }

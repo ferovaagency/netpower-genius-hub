@@ -3,8 +3,6 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Route, Routes, useLocation } from "react-router-dom";
 import { HelmetProvider } from "react-helmet-async";
 import { Toaster as Sonner } from "@/components/ui/sonner";
-import { Toaster } from "@/components/ui/toaster";
-import { TooltipProvider } from "@/components/ui/tooltip";
 import { CartProvider } from "@/contexts/CartContext";
 import { ChatProvider } from "@/contexts/ChatContext";
 import Header from "@/components/layout/Header";
@@ -44,8 +42,14 @@ const AdminBlogGeneratorPage = lazy(() => import("./pages/AdminBlogGeneratorPage
 const AuthPage = lazy(() => import("./pages/AuthPage"));
 const LegalPage = lazy(() => import("./pages/LegalPage"));
 const PoliticaDatosPage = lazy(() => import("./pages/PoliticaDatosPage"));
-import ProtectedAdminRoute from "./components/auth/ProtectedAdminRoute";
-import BrandPage from "./pages/BrandPage";
+// Tambien diferidos (21 dic 2026, LCP movil): BrandPage arrastraba al bundle
+// principal el segundo cliente de Supabase y los textos SEO de marcas, y
+// ProtectedAdminRoute solo se usa en /admin. El Toaster de Radix se monta
+// diferido: el estado de use-toast vive fuera del componente, asi que un toast
+// lanzado antes de montarlo aparece igual en cuanto monta.
+const ProtectedAdminRoute = lazy(() => import("./components/auth/ProtectedAdminRoute"));
+const BrandPage = lazy(() => import("./pages/BrandPage"));
+const Toaster = lazy(() => import("@/components/ui/toaster").then((m) => ({ default: m.Toaster })));
 
 function ScrollToTop() {
   const { pathname } = useLocation();
@@ -152,13 +156,17 @@ const App = () => (
     <QueryClientProvider client={queryClient}>
       <CartProvider>
         <ChatProvider>
-          <TooltipProvider>
-            <Toaster />
-            <Sonner />
-            <BrowserRouter>
-              <AppContent />
-            </BrowserRouter>
-          </TooltipProvider>
+          {/* Sin TooltipProvider global: ningun componente de la tienda usa
+              Tooltip; el sidebar del admin trae su propio provider. */}
+          <DeferredMount>
+            <Suspense fallback={null}>
+              <Toaster />
+            </Suspense>
+          </DeferredMount>
+          <Sonner />
+          <BrowserRouter>
+            <AppContent />
+          </BrowserRouter>
         </ChatProvider>
       </CartProvider>
     </QueryClientProvider>
