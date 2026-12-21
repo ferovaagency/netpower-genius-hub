@@ -1,13 +1,17 @@
 # Reconstruye el sitio en Vercel todos los dias.
 #
-# El HTML que leen Google y Merchant Center (titulos, precios, schema, sitemap)
-# se genera en el build con scripts/prerender.mjs, leyendo Supabase en ese
-# momento. Un cambio hecho en el admin (precio, oferta, visibilidad, titulo)
-# no llega a ese HTML hasta el siguiente build. Esto garantiza uno al dia.
+# El HTML que leen Google y Merchant Center (titulos, precios, schema, sitemap
+# y dist/merchant-feed.xml) se genera en el build con scripts/prerender.mjs,
+# leyendo Supabase en ese momento. Un cambio hecho en el admin (precio, oferta,
+# visibilidad, titulo) no llega a ese HTML hasta el siguiente build. Esto
+# garantiza uno al dia.
 #
-# Necesita el secreto VERCEL_DEPLOY_HOOK en GitHub (Settings > Secrets and
-# variables > Actions) con la URL de un Deploy Hook de Vercel para la rama main
-# (Vercel > Project > Settings > Git > Deploy Hooks).
+# Dos caminos:
+# 1. Si existe el secreto VERCEL_DEPLOY_HOOK (URL de un Deploy Hook de Vercel
+#    para main), lo llama. Es lo mas limpio.
+# 2. Si no existe, sube a main un commit vacio con el token propio del
+#    workflow. Vercel construye cada push a main, asi que el resultado es el
+#    mismo sin depender de ningun secreto. Antes el workflow fallaba aqui.
 name: Redeploy diario
 
 on:
@@ -15,17 +19,42 @@ on:
     - cron: "0 8 * * *" # 3:00 a. m. en Bogota (UTC-5)
   workflow_dispatch: {} # boton "Run workflow" para lanzarlo a mano
 
+permissions:
+  contents: write
+
+concurrency:
+  group: redeploy-diario
+  cancel-in-progress: false
+
 jobs:
   redeploy:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - name: Llamar al deploy hook de Vercel
+        id: hook
         env:
           HOOK: ${{ secrets.VERCEL_DEPLOY_HOOK }}
         run: |
           if [ -z "$HOOK" ]; then
-            echo "::error::Falta el secreto VERCEL_DEPLOY_HOOK. Ver el comentario al inicio de este archivo."
-            exit 1
+            echo "Sin VERCEL_DEPLOY_HOOK: se usa el commit vacio."
+            echo "usado=no" >> "$GITHUB_OUTPUT"
+            exit 0
           fi
           curl -fsS -X POST "$HOOK"
+          echo "usado=si" >> "$GITHUB_OUTPUT"
+
+      - name: Commit vacio en main para que Vercel reconstruya
+        if: steps.hook.outputs.usado == 'no'
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 1
+
+      - name: Subir el commit vacio
+        if: steps.hook.outputs.usado == 'no'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit --allow-empty -m "chore: reconstruccion diaria del sitio ($(date -u +%Y-%m-%d))"
+          git push origin HEAD:main

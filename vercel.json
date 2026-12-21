@@ -245,6 +245,7 @@
     { "src": "/producto/tp-link-tapo-c310-exteriores$", "status": 302, "headers": { "Location": "/categoria/accesorios" } },
 
     { "src": "/functions/v1/generate-sitemap", "status": 301, "headers": { "Location": "/sitemap.xml" } },
+    { "src": "/functions/v1/generate-merchant-feed", "dest": "/merchant-feed.xml" },
 
     {
       "src": "/functions/v1/(.*)",
