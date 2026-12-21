@@ -30,6 +30,14 @@
     <!-- Imagenes de producto y de storage -->
     <link rel="preconnect" href="https://pub-bb2e103a32db4e198524a2e9ed8f35b4.r2.dev" crossorigin>
 
+    <!-- Bloque estatico del prerender (el <main> que va directo dentro de #root,
+         antes de que React monte). Con el inicio mas liviano ese bloque se pinta
+         antes, y al llegar Montserrat su texto cambiaba de ancho y se movia:
+         PageSpeed movil midio CLS 0,248 en "main > ul > li" el 21 dic 2026.
+         Con fuente del sistema fija no hay cambio de fuente que lo mueva. El
+         <main> de React va dentro de otro div, asi que no le aplica. -->
+    <style>#root > main { font-family: Arial, Helvetica, "Liberation Sans", sans-serif; }</style>
+
     
     
     <meta property="og:type" content="website" />
