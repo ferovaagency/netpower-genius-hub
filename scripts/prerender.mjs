@@ -23,6 +23,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { SUBCATEGORIAS, coincideSubcategoria, rutaSubcategoria } from "../src/lib/subcategorias.js";
 import { PRODUCTOS_POR_ARTICULO, precioVenta, productosParaArticulo } from "../src/lib/blog-productos.js";
+import { construirFeed, leerMarcas } from "./merchant-feed.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const DIST = path.join(ROOT, "dist");
@@ -231,7 +232,7 @@ async function readStoreData() {
 const PRODUCT_COLUMNS = [
   "slug", "name", "description", "short_description", "price", "sale_price",
   "sku", "stock", "images", "category", "brand", "meta_title", "meta_description",
-  "updated_at", "featured",
+  "updated_at", "featured", "id", "condition", "specs",
 ].join(",");
 
 // Igual a src/lib/schema-oferta.ts: si cambia la política, actualizar los dos.
@@ -1288,6 +1289,15 @@ async function main() {
   }
 
   await escribirSitemap();
+
+  // Feed de Merchant Center (ver scripts/merchant-feed.mjs).
+  try {
+    const feed = construirFeed(products, await leerMarcas(ROOT));
+    await writeFile(path.join(DIST, "merchant-feed.xml"), feed.xml, "utf8");
+    console.log(`[prerender] merchant-feed.xml con ${feed.incluidos} productos (${feed.omitidosSinImagen} sin imagen omitidos).`);
+  } catch (err) {
+    console.warn(`[prerender] no se pudo escribir merchant-feed.xml (${err.message}).`);
+  }
   console.log(`[prerender] sitemap.xml con ${sitemap.length} URLs (${fichasOmitidas} fichas sin precio omitidas).`);
   console.log(
     `[prerender] ${written} rutas escritas (${products.length} productos, ${categories.length} categorías, ${posts.length} artículos).`,
