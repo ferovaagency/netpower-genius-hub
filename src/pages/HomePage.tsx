@@ -1,9 +1,8 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { motion } from "framer-motion";
 import { ArrowRight, BookOpen, ShieldCheck, Truck, Headphones, FileText, Star, CheckCircle, Zap, PlugZap, TrendingUp, Gift } from "lucide-react";
 import { categories, products } from "@/data/store-data";
-import { supabase } from "@/integrations/supabase/client";
+import { getSupabase } from "@/integrations/supabase/lazy";
 import { useChat } from "@/contexts/ChatContext";
 import ProductCard from "@/components/store/ProductCard";
 import { getParentCategory } from "@/lib/catalog";
@@ -19,7 +18,6 @@ import bannerNavidad from "@/assets/banner-navidad.webp";
 // Si una marca no tiene copia local se usa el logo original de la base.
 const LOGOS_LOCALES = new Set(["3nstar","adata","aoc","apc","asus","attech","benq","brother","caixun","canon","cdp","dahua","dell","epson","forza","genius","hikvision","hp","hpe","huawei","kaspersky","kingston","lenovo","linksys","logitech","mercusys","microsoft","powest","samsung","sandisk","sat","targus","tp-link","viewsonic","wattana","western-digital","xkim"]);
 
-const fadeUp = { hidden: { opacity: 0, y: 20 }, visible: { opacity: 1, y: 0 } };
 
 type SlideCTA =
   | { type: "link"; label: string; to: string }
@@ -111,26 +109,43 @@ export default function HomePage() {
   const [homeBrands, setHomeBrands] = useState<{ id: string; slug: string; name: string; logo_url: string | null }[]>([]);
   const [homePosts, setHomePosts] = useState<{ slug: string; h1: string; resumen_intro: string | null; industria: string | null }[]>([]);
   const [currentSlide, setCurrentSlide] = useState(0);
+  // El texto del primer slide se pinta sin animacion: si arranca en opacidad 0
+  // el navegador no lo cuenta como contenido pintado y el LCP movil se corre
+  // hasta que termina la animacion. Solo se anima al rotar.
+  const haRotado = useRef(false);
+  const primerSlide = useRef(true);
+  useEffect(() => {
+    if (primerSlide.current) { primerSlide.current = false; return; }
+    haRotado.current = true;
+  }, [currentSlide]);
   const [categoryCounts, setCategoryCounts] = useState<Record<string, number>>(
     Object.fromEntries(categories.map((category) => [category.name, category.productCount])),
   );
 
   useEffect(() => {
-    supabase
-      .from("brands" as any)
-      .select("id, slug, name, logo_url")
-      .eq("show_in_home", true)
-      .order("display_order", { ascending: true })
-      .then(({ data }) => setHomeBrands((data as any) || []));
+    let cancelled = false;
+    void getSupabase().then((supabase) =>
+      supabase
+        .from("brands" as any)
+        .select("id, slug, name, logo_url")
+        .eq("show_in_home", true)
+        .order("display_order", { ascending: true })
+        .then(({ data }) => { if (!cancelled) setHomeBrands((data as any) || []); }),
+    );
+    return () => { cancelled = true; };
   }, []);
 
   useEffect(() => {
-    (supabase.from("blogs" as any) as any)
-      .select("slug, h1, resumen_intro, industria")
-      .eq("publicado", true)
-      .order("fecha_publicacion", { ascending: false })
-      .limit(3)
-      .then(({ data }: any) => setHomePosts(data || []));
+    let cancelled = false;
+    void getSupabase().then((supabase) =>
+      (supabase.from("blogs" as any) as any)
+        .select("slug, h1, resumen_intro, industria")
+        .eq("publicado", true)
+        .order("fecha_publicacion", { ascending: false })
+        .limit(3)
+        .then(({ data }: any) => { if (!cancelled) setHomePosts(data || []); }),
+    );
+    return () => { cancelled = true; };
   }, []);
 
   useEffect(() => {
@@ -147,6 +162,8 @@ export default function HomePage() {
     // la tarjeta. Antes se descargaba el catálogo completo con todas sus
     // descripciones antes de pintar un solo producto.
     const loadFeatured = async () => {
+      const supabase = await getSupabase();
+      if (cancelled) return;
       const { data, error } = await supabase
         .from("products")
         .select("id, slug, name, short_description, price, sale_price, sku, stock, images, category, brand, featured")
@@ -183,6 +200,8 @@ export default function HomePage() {
 
     // Conteo por categoría: solo la columna `category`.
     const loadCounts = async () => {
+      const supabase = await getSupabase();
+      if (cancelled) return;
       const { data, error } = await supabase.from("products").select("category").eq("active", true);
       if (error || !data || cancelled) return;
 
@@ -262,56 +281,55 @@ export default function HomePage() {
             const activo = idx === currentSlide;
             const esForza = slide.layout === "forza";
             // Un solo H1 en la página: el del slide visible.
-            const Titulo = activo ? motion.h1 : motion.p;
+            const Titulo = activo ? "h1" : "p";
+            // Animacion CSS (tailwindcss-animate) en vez de framer-motion, que
+            // pesaba unos 40 kB comprimidos dentro del bundle principal.
+            const animar = activo && (haRotado.current || currentSlide !== 0);
             return (
               <div
                 key={idx}
                 className={`col-start-1 row-start-1 container mx-auto px-6 flex ${esForza ? "items-end pt-16 pb-8 md:pb-10" : "items-center py-20 md:py-24"} ${activo ? "" : "invisible"}`}
               >
                 <div>
-                  <motion.div
+                  <div
                     key={activo ? `activo-${currentSlide}` : `oculto-${idx}`}
-                    initial={activo ? "hidden" : false}
-                    animate="visible"
-                    variants={{ visible: { transition: { staggerChildren: 0.1 } } }}
-                    className={esForza ? "max-w-lg" : "max-w-xl"}
+                    className={`${esForza ? "max-w-lg" : "max-w-xl"} ${animar ? "animate-in fade-in slide-in-from-bottom-5 duration-500" : ""}`}
                   >
                     {slide.badge && (
-                      <motion.span
-                        variants={fadeUp}
+                      <span
                         className="inline-block bg-secondary text-secondary-foreground font-black text-2xl md:text-3xl px-5 py-1.5 rounded-full mb-5 animate-pulse shadow-lg"
                       >
                         {slide.badge}
-                      </motion.span>
+                      </span>
                     )}
                     {!slide.badge && !esForza && (
-                      <motion.div variants={fadeUp} className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-primary/15 backdrop-blur-sm border border-primary/25 text-primary text-xs font-semibold mb-5">
+                      <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-primary/15 backdrop-blur-sm border border-primary/25 text-primary text-xs font-semibold mb-5">
                         {slide.layout === "navidad" ? (
                           <><Gift className="w-3 h-3" aria-hidden="true" /> Feliz Navidad</>
                         ) : (
                           <><CheckCircle className="w-3 h-3" /> Distribuidores autorizados</>
                         )}
-                      </motion.div>
+                      </div>
                     )}
-                    <Titulo variants={fadeUp} className={`font-extrabold text-card leading-tight mb-4 ${esForza ? "text-2xl md:text-3xl" : "text-3xl md:text-4xl lg:text-5xl"}`}>
+                    <Titulo className={`font-extrabold text-card leading-tight mb-4 ${esForza ? "text-2xl md:text-3xl" : "text-3xl md:text-4xl lg:text-5xl"}`}>
                       {slide.titleParts[0]}
                       <span className="text-primary">{slide.titleParts[1]}</span>
                       {slide.titleParts[2]}
                     </Titulo>
                     {esForza ? (
-                      <motion.div variants={fadeUp} className="flex flex-wrap gap-2.5 mb-7">
+                      <div className="flex flex-wrap gap-2.5 mb-7">
                         {forzaChips.map((chip) => (
                           <span key={chip.label} className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg bg-card/10 backdrop-blur-sm border border-card/20 text-card text-xs md:text-sm font-semibold">
                             <chip.icon className="w-4 h-4 text-primary shrink-0" /> {chip.label}
                           </span>
                         ))}
-                      </motion.div>
+                      </div>
                     ) : (
-                      <motion.p variants={fadeUp} className="text-base text-card/80 mb-7 max-w-md leading-relaxed">
+                      <p className="text-base text-card/80 mb-7 max-w-md leading-relaxed">
                         {slide.subtitle}
-                      </motion.p>
+                      </p>
                     )}
-                    <motion.div variants={fadeUp} className="flex flex-wrap gap-3">
+                    <div className="flex flex-wrap gap-3">
                       {slide.cta.type === "link" ? (
                         <Link to={slide.cta.to} className="inline-flex h-11 px-7 items-center gap-2 rounded-lg bg-primary text-primary-foreground font-semibold shadow-button hover:opacity-90 transition-all text-sm">
                           {slide.cta.label} <ArrowRight className="w-4 h-4" />
@@ -333,13 +351,13 @@ export default function HomePage() {
                           {slide.secondaryCta.label}
                         </button>
                       )}
-                    </motion.div>
+                    </div>
                     {!esForza && (
-                      <motion.div variants={fadeUp} className="mt-5">
+                      <div className="mt-5">
                         <TrustBadges />
-                      </motion.div>
+                      </div>
                     )}
-                  </motion.div>
+                  </div>
                 </div>
               </div>
             );
@@ -417,8 +435,8 @@ export default function HomePage() {
             <p className="text-muted-foreground mt-2 text-sm">Todo para tu infraestructura TIC</p>
           </div>
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
-            {categoriesWithCounts.filter((c) => c.productCount > 0).map((cat, i) =>
-            <motion.div key={cat.id} initial="hidden" whileInView="visible" viewport={{ once: true }} variants={fadeUp} transition={{ delay: i * 0.04 }}>
+            {categoriesWithCounts.filter((c) => c.productCount > 0).map((cat) =>
+            <div key={cat.id}>
                 <Link to={`/categoria/${cat.slug}`} className="group flex items-center gap-3 p-4 rounded-xl bg-card border border-border/60 hover:border-primary/30 hover:shadow-card-hover transition-all">
                   <span className="w-10 h-10 rounded-lg bg-accent flex items-center justify-center text-primary shrink-0">
                     {cat.lucideIcon}
@@ -427,7 +445,7 @@ export default function HomePage() {
                     <h3 className="font-semibold text-sm text-card-foreground group-hover:text-primary transition truncate">{cat.name}</h3>
                   </div>
                 </Link>
-              </motion.div>
+              </div>
             )}
           </div>
         </div>
