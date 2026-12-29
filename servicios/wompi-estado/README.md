@@ -1,6 +1,6 @@
 # wompi-estado
 
-Proyecto pequeño de Vercel con lo que la web necesita y no puede guardar: la llave privada de Wompi y la clave del correo. No contiene la web.
+Proyecto pequeño de Vercel con lo que la web necesita y no puede guardar: la llave privada de Wompi, la clave del correo y la llave de la IA. No contiene la web.
 
 - **Root Directory** en Vercel: `servicios/wompi-estado`
 - Las claves van solo en las variables de entorno de Vercel, nunca en este repositorio, que es público.
@@ -16,3 +16,10 @@ Proyecto pequeño de Vercel con lo que la web necesita y no puede guardar: la ll
 - **Variable**: `CORREO_CLAVE`, la clave del buzón `pedidos@netpowerit.co` del cPanel.
 - Lo llama la base con un código de un solo uso y él envía el correo del pedido. No acepta direcciones ni textos. `GET /api/correo` dice si la clave está puesta.
 - Los textos están en `lib/texto-correo.js`. Las reglas (a quién, cuándo, topes) y el interruptor de encendido, en `supabase/migrations/20261229190000_correos_al_cliente.sql`.
+
+## IA: `api/ia`
+
+- **Variable**: `ANTHROPIC_API_KEY`, la llave de la API de Claude. Va solo en Vercel, nunca en este repositorio. Conviene que sea de un *workspace* propio de Netpower en Claude Console, con un límite de gasto mensual: el chat es público.
+- **Uso**: `POST /api/ia` con `accion`: `chat` (Neti, público), `generate-product-sheet`, `generate-description` o `generate-blog-post` (piden la sesión de un administrador). `GET /api/ia` dice si la llave está puesta.
+- La web lo llama por su propio `/api/ia`. Sin llave, sin crédito o con un error responde 503 y la web usa las funciones de Lovable de siempre (`src/lib/ia.ts`), que gastan créditos de Lovable.
+- Las instrucciones están en `lib/instrucciones-ia.js`.
