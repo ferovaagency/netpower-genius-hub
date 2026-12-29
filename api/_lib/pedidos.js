@@ -175,21 +175,23 @@ async function brevo(ruta, opciones = {}) {
   });
 }
 
-async function remitente() {
-  const fijo = texto(process.env.AVISO_PEDIDOS_DE);
-  if (fijo) return { email: fijo, name: "Pedidos Netpower IT" };
+export const destinatarios = () =>
+  String(process.env.AVISO_PEDIDOS_PARA || "")
+    .split(",")
+    .map((c) => c.trim())
+    .filter((c) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(c));
+
+export async function remitente() {
+  const fijo = texto(process.env.AVISO_PEDIDOS_DE).toLowerCase();
   const r = await brevo("/senders");
-  if (!r.ok) throw new Error(`Brevo /senders respondio ${r.status}`);
-  const activo = ((await r.json()).senders || []).find((s) => s.active);
-  if (!activo) throw new ErrorDeConfiguracion("Brevo no tiene un remitente activo");
+  if (!r.ok) throw new Error(`Brevo /senders respondio ${r.status}: ${(await r.text()).slice(0, 200)}`);
+  const activo = ((await r.json()).senders || []).find((s) => s.active && (!fijo || s.email.toLowerCase() === fijo));
+  if (!activo) throw new ErrorDeConfiguracion(`Brevo no tiene activo el remitente ${fijo || "(ninguno)"}`);
   return { email: activo.email, name: "Pedidos Netpower IT" };
 }
 
 export async function enviarAviso(pedido, tipo) {
-  const para = String(process.env.AVISO_PEDIDOS_PARA || "")
-    .split(",")
-    .map((c) => c.trim())
-    .filter((c) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(c));
+  const para = destinatarios();
   if (!para.length) throw new ErrorDeConfiguracion("Falta AVISO_PEDIDOS_PARA");
   if (!process.env.BREVO_API_KEY) throw new ErrorDeConfiguracion("Falta BREVO_API_KEY");
 
