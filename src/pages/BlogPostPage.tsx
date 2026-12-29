@@ -30,7 +30,7 @@ type Resumen = Pick<Blog, "slug" | "h1" | "resumen_intro" | "industria" | "image
 
 type ProductoArticulo = { slug: string; name: string; price: number; sale_price: number | null; images: string[] | null; active: boolean };
 
-const WHATSAPP = "https://wa.me/573020105163";
+const WHATSAPP = "https://wa.me/573020105169";
 const CUERPO =
   "text-base leading-relaxed text-foreground/90 " +
   "[&_h2]:mt-12 [&_h2]:mb-4 [&_h2]:scroll-mt-28 [&_h2]:text-2xl [&_h2]:font-extrabold [&_h2]:text-foreground " +
