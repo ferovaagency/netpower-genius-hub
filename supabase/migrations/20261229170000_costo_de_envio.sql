@@ -1,4 +1,6 @@
 -- Costo de envío en la compra.
+-- YA APLICADO a mano en la base viva el 2026-12-29 (no está en drizzle/migrations).
+-- Se puede volver a correr sin daño.
 --
 -- TODO lo que se puede cambiar está en dos tablas:
 --   envio_tarifas  porcentaje y mínimo por tipo de producto
