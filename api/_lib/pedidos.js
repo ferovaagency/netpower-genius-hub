@@ -96,6 +96,12 @@ const METODOS = {
   breb: "Bre-b",
 };
 
+/** Solo los casos en que hay que hacer algo con el envio (orders.shipping_status). */
+const NOTAS_ENVIO = {
+  por_cobrar: "El cliente no pagó envío y le correspondía. Acuérdalo antes de despachar.",
+  por_cotizar: "Falta cotizarlo y acordarlo con el cliente antes de despachar.",
+};
+
 /** tipo: "pagado" (Wompi lo confirmo) o "por_revisar" (el cliente subio un comprobante). */
 export function armarCorreo(pedido, tipo) {
   const pagado = tipo === "pagado";
@@ -113,7 +119,9 @@ export function armarCorreo(pedido, tipo) {
     ["Teléfono", pedido.customer_phone],
     ["Correo", pedido.customer_email],
     ["Documento", [envio.idType, envio.idNumber].filter(Boolean).join(" ")],
+    ["Recibe", [envio.recipient_name, envio.recipient_phone].filter(Boolean).join(", ")],
     ["Dirección", [envio.address, envio.city || pedido.customer_city, envio.department].filter(Boolean).join(", ")],
+    ["Costo del envío", NOTAS_ENVIO[pedido.shipping_status]],
     ["Notas", envio.notes],
     ["Método de pago", METODOS[pedido.payment_method] || pedido.payment_method],
     ["Transacción de Wompi", pagado ? pedido.payment_reference : ""],
