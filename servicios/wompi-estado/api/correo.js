@@ -9,7 +9,7 @@
 import nodemailer from "nodemailer";
 import { armarCorreo } from "../lib/texto-correo.js";
 
-const BUZON = "pedidos@netpowerit.co";
+const BUZON = "marketing@netpowerit.co";
 const RESPUESTAS = "aosorio@netpowerit.co";
 // mail.netpowerit.co es esta misma maquina, pero el certificado esta a este nombre.
 const SERVIDOR = { host: "host71.registrar-servers.com", port: 465, secure: true };

@@ -13,7 +13,7 @@ Proyecto pequeño de Vercel con lo que la web necesita y no puede guardar: la ll
 
 ## Correos al cliente: `api/correo`
 
-- **Variable**: `CORREO_CLAVE`, la clave del buzón `pedidos@netpowerit.co` del cPanel.
+- **Variable**: `CORREO_CLAVE`, la clave del buzón `marketing@netpowerit.co` del cPanel.
 - Lo llama la base con un código de un solo uso y él envía el correo del pedido. No acepta direcciones ni textos. `GET /api/correo` dice si la clave está puesta.
 - Los textos están en `lib/texto-correo.js`. Las reglas (a quién, cuándo, topes) y el interruptor de encendido, en `supabase/migrations/20261229190000_correos_al_cliente.sql`.
 
