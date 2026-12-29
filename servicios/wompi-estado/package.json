@@ -1,5 +1,8 @@
 {
   "name": "wompi-estado",
   "private": true,
-  "type": "module"
+  "type": "module",
+  "dependencies": {
+    "nodemailer": "11.4.1"
+  }
 }
