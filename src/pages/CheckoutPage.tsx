@@ -7,7 +7,6 @@ import { formatCOP, categories, findProductById, decreaseInventory } from "@/dat
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import DataConsentCheckbox from "@/components/DataConsentCheckbox";
-import { avisarPedido, recordarPedido } from "@/lib/aviso-pedido";
 import { aItemGa4, guardarCompraPendiente, trackInicioCheckout, trackWhatsAppClick } from "@/lib/analytics";
 
 const WHATSAPP = "573020105169";
@@ -186,7 +185,6 @@ export default function CheckoutPage() {
           items: items.map((i) => aItemGa4(i.product, i.quantity)),
         });
 
-        recordarPedido(orderRef, form.email);
         // Redirect to Wompi — payment must complete there before order is confirmed
         window.location.href = data.checkoutUrl;
         return;
@@ -224,7 +222,6 @@ export default function CheckoutPage() {
         shipping_address: shippingAddress,
       } as never);
       if (orderErr) throw orderErr;
-      avisarPedido(orderRef, form.email);
 
       // El pedido queda en `pending_verification`: el cliente dice que pago,
       // pero nadie ha confirmado el pago todavia. Una compra es una compra solo
