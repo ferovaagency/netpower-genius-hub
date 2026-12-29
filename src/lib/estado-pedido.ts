@@ -4,7 +4,7 @@
 export const ESTADOS_PEDIDO: Record<string, { label: string; clase: string }> = {
   completed: { label: "Pagado (Wompi)", clase: "bg-blue-100 text-blue-800" },
   pending_verification: { label: "Comprobante por revisar", clase: "bg-orange-100 text-orange-800" },
-  pending: { label: "Sin pagar", clase: "bg-yellow-100 text-yellow-800" },
+  pending: { label: "Pago sin confirmar", clase: "bg-yellow-100 text-yellow-800" },
   paid: { label: "Pagado", clase: "bg-blue-100 text-blue-800" },
   shipped: { label: "Enviado", clase: "bg-indigo-100 text-indigo-800" },
   delivered: { label: "Entregado", clase: "bg-green-100 text-green-800" },
