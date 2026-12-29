@@ -8,6 +8,7 @@ import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { Bell, FileText, Package, ShoppingBag } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
+import { ESTADOS_PEDIDO, PAGADO_POR_ENVIAR } from "@/lib/estado-pedido";
 
 const LIMIT = 1000;
 const DAYS = 14;
@@ -42,20 +43,13 @@ interface Datos {
   clicks: Result<{ created_at: string }>;
 }
 
-const ORDER_STATUS: Record<string, string> = {
-  pending: "Pendiente",
-  paid: "Pagado",
-  shipped: "Enviado",
-  delivered: "Entregado",
-  cancelled: "Cancelado",
-};
 const QUOTE_STATUS: Record<string, { label: string; tone: Tone }> = {
   new: { label: "Nueva", tone: "wait" },
   in_progress: { label: "En proceso", tone: "info" },
   sent: { label: "Enviada", tone: "info" },
   closed: { label: "Cerrada", tone: "ok" },
 };
-const VENDIDO = new Set(["paid", "shipped", "delivered"]);
+const VENDIDO = new Set(["completed", "paid", "shipped", "delivered"]);
 
 async function leer<T>(
   tabla: "orders" | "quote_requests" | "availability_requests" | "products" | "whatsapp_clicks",
@@ -113,7 +107,7 @@ export function AdminResumen({ onOpen }: { onOpen: (destino: AdminDestino) => vo
   const { quotes, orders, availability, products, clicks } = datos;
   const nuevas = quotes.rows.filter((q) => q.status === "new").length;
   const disponibilidad = availability.rows.filter((r) => r.status === "pending").length;
-  const porDespachar = orders.rows.filter((o) => o.status === "paid").length;
+  const porDespachar = orders.rows.filter((o) => PAGADO_POR_ENVIAR.has(o.status ?? "")).length;
   const vendido = orders.rows
     .filter((o) => VENDIDO.has(o.status ?? ""))
     .reduce((t, o) => t + Number(o.total ?? 0), 0);
@@ -165,7 +159,7 @@ export function AdminResumen({ onOpen }: { onOpen: (destino: AdminDestino) => vo
             <SinAcceso />
           ) : (
             <ul className="mt-6 grid gap-5">
-              {Object.entries(ORDER_STATUS).map(([clave, etiqueta]) => {
+              {Object.entries(ESTADOS_PEDIDO).map(([clave, { label: etiqueta }]) => {
                 const n = orders.rows.filter((o) => o.status === clave).length;
                 const parte = orders.rows.length ? (n / orders.rows.length) * 100 : 0;
                 return (

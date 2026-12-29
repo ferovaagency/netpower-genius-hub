@@ -3,6 +3,7 @@ import { useSearchParams, Link } from "react-router-dom";
 import { Helmet } from "react-helmet-async";
 import { CheckCircle2, AlertCircle, Loader2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import { avisarPagoConfirmado } from "@/lib/aviso-pedido";
 import {
   trackCompraCompletada,
   leerCompraPendiente,
@@ -53,13 +54,24 @@ export default function PaymentResult() {
       // Wompi flow → verify against Wompi via edge function (NEVER trust URL alone)
       if (wompiTxId) {
         try {
+          // Un pedido que ya se despacho no se vuelve a verificar: la verificacion
+          // lo devolveria a "completed" en Pedidos.
+          const { data: filas } = await supabase.rpc("get_order_status_by_reference", { _reference: orderId });
+          if (cancelled) return;
+          const actual = Array.isArray(filas) && filas.length ? (filas[0] as { status: string }).status : "";
+          if (["paid", "shipped", "delivered"].includes(actual)) { emitirCompra(orderId); setStatus("success"); return; }
+
           const { data, error } = await supabase.functions.invoke("verify-wompi-transaction", {
             body: { transactionId: wompiTxId, reference: orderId },
           });
           if (cancelled) return;
           if (error) throw error;
 
-          if (data?.status === "APPROVED") { emitirCompra(orderId); setStatus("success"); }
+          if (data?.status === "APPROVED") {
+            avisarPagoConfirmado(orderId);
+            emitirCompra(orderId);
+            setStatus("success");
+          }
           else if (data?.status === "PENDING") setStatus("pending");
           else setStatus("error");
         } catch (e) {
