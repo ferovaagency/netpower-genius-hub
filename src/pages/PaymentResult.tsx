@@ -66,12 +66,12 @@ export default function PaymentResult() {
       // Wompi flow → verify against Wompi via edge function (NEVER trust URL alone)
       if (wompiTxId) {
         try {
-          // Un pedido que ya se despacho no se vuelve a verificar: la verificacion
-          // lo devolveria a "completed" en Pedidos.
+          // Un pedido ya confirmado no se vuelve a verificar: si se despacho, la
+          // verificacion lo devolveria a "completed" en Pedidos.
           const { data: filas } = await supabase.rpc("get_order_status_by_reference", { _reference: orderId });
           if (cancelled) return;
           const actual = Array.isArray(filas) && filas.length ? (filas[0] as { status: string }).status : "";
-          if (["paid", "shipped", "delivered"].includes(actual)) { emitirCompra(orderId); setStatus("success"); return; }
+          if (["completed", "paid", "shipped", "delivered"].includes(actual)) { emitirCompra(orderId); setStatus("success"); return; }
 
           const { data } = await supabase.functions.invoke("verify-wompi-transaction", {
             body: { transactionId: wompiTxId, reference: orderId },
