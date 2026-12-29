@@ -1,5 +1,4 @@
 {
-  "crons": [{ "path": "/api/avisos-estado", "schedule": "0 13 * * 1" }],
   "routes": [
     { "src": "/(.*)", "has": [{ "type": "host", "value": "www.netpowerit.co" }], "status": 301, "headers": { "Location": "https://netpowerit.co/$1" } },
 

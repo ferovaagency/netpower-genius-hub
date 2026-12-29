@@ -3,14 +3,26 @@ import { useSearchParams, Link } from "react-router-dom";
 import { Helmet } from "react-helmet-async";
 import { CheckCircle2, AlertCircle, Loader2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
-import { avisarPagoConfirmado } from "@/lib/aviso-pedido";
 import {
   trackCompraCompletada,
   leerCompraPendiente,
   limpiarCompraPendiente,
 } from "@/lib/analytics";
 
-type Status = "loading" | "success" | "pending" | "error";
+type Status = "loading" | "success" | "pending" | "confirming" | "error";
+
+// Respuestas de Wompi que si dicen que el pago no paso.
+const RECHAZADO = new Set(["DECLINED", "VOIDED", "ERROR"]);
+
+/** Consulta con la llave privada, en el servidor. Vacio si no se pudo saber. */
+async function estadoEnWompi(reference: string, id: string): Promise<string> {
+  try {
+    const r = await fetch(`/api/wompi-estado?${new URLSearchParams({ reference, id })}`);
+    return r.ok ? ((await r.json()).status ?? "") : "";
+  } catch {
+    return "";
+  }
+}
 
 export default function PaymentResult() {
   const [params] = useSearchParams();
@@ -61,22 +73,22 @@ export default function PaymentResult() {
           const actual = Array.isArray(filas) && filas.length ? (filas[0] as { status: string }).status : "";
           if (["paid", "shipped", "delivered"].includes(actual)) { emitirCompra(orderId); setStatus("success"); return; }
 
-          const { data, error } = await supabase.functions.invoke("verify-wompi-transaction", {
+          const { data } = await supabase.functions.invoke("verify-wompi-transaction", {
             body: { transactionId: wompiTxId, reference: orderId },
           });
+          let resultado: string = data?.status ?? "";
+          if (!["APPROVED", "PENDING"].includes(resultado) && !RECHAZADO.has(resultado))
+            resultado = await estadoEnWompi(orderId, wompiTxId);
           if (cancelled) return;
-          if (error) throw error;
 
-          if (data?.status === "APPROVED") {
-            avisarPagoConfirmado(orderId);
-            emitirCompra(orderId);
-            setStatus("success");
-          }
-          else if (data?.status === "PENDING") setStatus("pending");
-          else setStatus("error");
+          if (resultado === "APPROVED") { emitirCompra(orderId); setStatus("success"); }
+          else if (RECHAZADO.has(resultado)) setStatus("error");
+          // No saber no es un rechazo: decirle "no se confirmo, reintenta" a
+          // alguien que ya pago lo lleva a pagar dos veces.
+          else setStatus("confirming");
         } catch (e) {
           console.error("Wompi verification failed:", e);
-          if (!cancelled) setStatus("error");
+          if (!cancelled) setStatus("confirming");
         }
         return;
       }
@@ -153,6 +165,30 @@ export default function PaymentResult() {
                 className="inline-block bg-success text-success-foreground px-6 py-3 rounded-xl font-semibold hover:opacity-90 transition"
               >
                 Verificar estado por WhatsApp
+              </a>
+            </div>
+          )}
+
+          {status === "confirming" && (
+            <div className="text-center space-y-4">
+              <div className="w-20 h-20 bg-secondary/15 rounded-full flex items-center justify-center mx-auto">
+                <span className="text-4xl">⏳</span>
+              </div>
+              <h1 className="text-2xl font-bold text-foreground">Estamos confirmando tu pago</h1>
+              <p className="text-muted-foreground">Tu número de pedido es:</p>
+              <p className="text-3xl font-bold text-primary font-mono">{orderId}</p>
+              <p className="text-muted-foreground">
+                Si Wompi te mostró el pago como aprobado, no lo hagas otra vez. Lo verificamos y te
+                escribimos por WhatsApp.
+              </p>
+              <a
+                href="https://wa.me/573020105169"
+                data-wa-origen="resultado_pago_confirmando"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-block bg-success text-success-foreground px-6 py-3 rounded-xl font-semibold hover:opacity-90 transition"
+              >
+                Escribir por WhatsApp
               </a>
             </div>
           )}
