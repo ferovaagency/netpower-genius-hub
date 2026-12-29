@@ -24,6 +24,18 @@ async function estadoEnWompi(reference: string, id: string): Promise<string> {
   }
 }
 
+/**
+ * Correo "recibimos tu pedido" para quien vuelve de Wompi. La base lo manda una
+ * sola vez y solo al correo del pedido. Si falla, la compra sigue igual.
+ */
+async function pedirAcuse(reference: string) {
+  try {
+    await supabase.rpc("pedir_acuse" as never, { _reference: reference } as never);
+  } catch (e) {
+    console.error("Acuse del pedido:", e);
+  }
+}
+
 export default function PaymentResult() {
   const [params] = useSearchParams();
   const orderId = params.get("order") || "—";
@@ -71,7 +83,7 @@ export default function PaymentResult() {
           const { data: filas } = await supabase.rpc("get_order_status_by_reference", { _reference: orderId });
           if (cancelled) return;
           const actual = Array.isArray(filas) && filas.length ? (filas[0] as { status: string }).status : "";
-          if (["completed", "paid", "shipped", "delivered"].includes(actual)) { emitirCompra(orderId); setStatus("success"); return; }
+          if (["completed", "paid", "shipped", "delivered"].includes(actual)) { void pedirAcuse(orderId); emitirCompra(orderId); setStatus("success"); return; }
 
           const { data } = await supabase.functions.invoke("verify-wompi-transaction", {
             body: { transactionId: wompiTxId, reference: orderId },
@@ -80,6 +92,7 @@ export default function PaymentResult() {
           if (!["APPROVED", "PENDING"].includes(resultado) && !RECHAZADO.has(resultado))
             resultado = await estadoEnWompi(orderId, wompiTxId);
           if (cancelled) return;
+          if (!RECHAZADO.has(resultado)) void pedirAcuse(orderId);
 
           if (resultado === "APPROVED") { emitirCompra(orderId); setStatus("success"); }
           else if (RECHAZADO.has(resultado)) setStatus("error");

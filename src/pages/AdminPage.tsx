@@ -12,6 +12,7 @@ import { CheckCircle, XCircle, Search, Loader2, Eye, Trash2, Package, Users, Sho
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { descargarCatalogo } from "@/lib/exportProducts";
 import { ESTADOS_PEDIDO, METODOS_PAGO, POR_ATENDER } from "@/lib/estado-pedido";
+import CorreosPedido from "@/components/admin/CorreosPedido";
 import { AdminResumen } from "@/components/admin/AdminResumen";
 
 // ── NAVEGACION ──────────────────────────────────────────────────
@@ -1144,6 +1145,8 @@ export default function AdminPage() {
                       <span>Total</span><span>${(selectedOrder.total || 0).toLocaleString("es-CO")} COP</span>
                     </div>
                   </div>
+                  {/* El estado se cambia en la tabla: se lee de la lista y no de la copia abierta. */}
+                  <CorreosPedido pedido={orders.find(o => o.id === selectedOrder.id) ?? selectedOrder} />
                   <Button className="w-full" variant="outline" onClick={() => setSelectedOrder(null)}>Cerrar</Button>
                 </div>
               </div>
