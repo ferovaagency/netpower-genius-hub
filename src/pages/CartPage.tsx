@@ -86,7 +86,7 @@ export default function CartPage() {
                   </div>
                   <div className="flex justify-between">
                     <span className="text-muted-foreground">Envío</span>
-                    <span className="text-muted-foreground italic">A calcular</span>
+                    <span className="text-muted-foreground italic">En el siguiente paso</span>
                   </div>
                 </div>
                 <div className="border-t border-border pt-4 flex justify-between">
@@ -94,7 +94,7 @@ export default function CartPage() {
                   <span className="text-xl font-extrabold text-primary">{formatCOP(total)}</span>
                 </div>
                 <p className="text-[11px] text-muted-foreground">
-                  * Precios incluyen IVA. Envío se calcula al confirmar.
+                  * Precios incluyen IVA. El envío se calcula con tu ciudad en el siguiente paso.
                 </p>
                 <Link to="/checkout" className="w-full h-12 rounded-lg bg-primary text-primary-foreground font-semibold shadow-button hover:opacity-90 transition-all flex items-center justify-center gap-2">
                   Proceder al Pago <ArrowRight className="w-4 h-4" />

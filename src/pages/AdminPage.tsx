@@ -1104,6 +1104,9 @@ export default function AdminPage() {
                     {selectedOrder.payment_reference && (
                       <p><span className="font-semibold">Transacción de Wompi:</span> {selectedOrder.payment_reference}</p>
                     )}
+                    {selectedOrder.shipping_address?.recipient_name && (
+                      <p><span className="font-semibold">Recibe:</span> {[selectedOrder.shipping_address.recipient_name, selectedOrder.shipping_address.recipient_phone].filter(Boolean).join(", ")}</p>
+                    )}
                     <p><span className="font-semibold">Dirección de envío:</span> {[
                       selectedOrder.shipping_address?.address,
                       selectedOrder.shipping_address?.city || selectedOrder.customer_city,
@@ -1126,6 +1129,17 @@ export default function AdminPage() {
                         <span className="font-semibold">${((item.unitPrice ?? item.price ?? 0) * item.quantity).toLocaleString("es-CO")} COP</span>
                       </div>
                     ))}
+                    {selectedOrder.shipping_status && (
+                      <div className="flex justify-between px-4 py-2.5 text-sm border-t border-border">
+                        <span>Envío</span>
+                        <span className="font-semibold">{
+                          selectedOrder.shipping_status === "por_cotizar" ? "Por cotizar"
+                          : selectedOrder.shipping_status === "por_cobrar" ? "No lo pagó, falta cobrarlo"
+                          : Number(selectedOrder.shipping_cost) > 0 ? `$${Number(selectedOrder.shipping_cost).toLocaleString("es-CO")} COP`
+                          : "Gratis"
+                        }</span>
+                      </div>
+                    )}
                     <div className="flex justify-between px-4 py-3 bg-muted/30 font-bold text-sm">
                       <span>Total</span><span>${(selectedOrder.total || 0).toLocaleString("es-CO")} COP</span>
                     </div>

@@ -104,8 +104,8 @@ export default function LegalPage() {
               <h2 className="text-xl font-semibold mb-3 border-b border-border pb-2">2. Cálculo del costo de envío</h2>
               <p className="text-muted-foreground leading-relaxed mb-3">El costo de envío se calcula automáticamente en el momento de la compra con base en:</p>
               <ul className="space-y-2 text-muted-foreground leading-relaxed list-disc pl-5">
-                <li>El <strong>peso facturable</strong> de cada producto, entendido como el mayor valor entre su peso real y su peso volumétrico. El peso volumétrico se calcula según la fórmula estándar de las transportadoras (dimensiones de la caja en centímetros, largo × ancho × alto, dividido entre 2500).</li>
-                <li>La <strong>zona de destino</strong> según el departamento y ciudad de la dirección de entrega.</li>
+                <li>El <strong>tipo de producto y su precio</strong>: cada tipo de producto tiene un porcentaje sobre el precio y un valor mínimo, definidos según el peso y el tamaño con que viaja.</li>
+                <li>La <strong>zona de destino</strong> según el departamento y ciudad de la dirección de entrega. En Bogotá el envío es gratis. La Costa Caribe, las ciudades de frontera y los municipios distintos de las ciudades principales tienen un recargo.</li>
               </ul>
               <p className="text-muted-foreground leading-relaxed mt-3">El valor exacto del envío se muestra siempre de forma separada en el resumen del pedido antes de finalizar la compra. No se cobrará ningún valor de envío que no haya sido informado y aceptado previamente por el comprador.</p>
             </section>
@@ -113,7 +113,7 @@ export default function LegalPage() {
               <h2 className="text-xl font-semibold mb-3 border-b border-border pb-2">3. Productos con condiciones especiales de envío</h2>
               <ul className="space-y-2 text-muted-foreground leading-relaxed list-disc pl-5">
                 <li><strong>Productos digitales (Licenciamiento – Microsoft y Antivirus):</strong> al tratarse de licencias de entrega electrónica, no generan costo de envío y se entregan por correo electrónico a la dirección registrada, sin importar la ciudad.</li>
-                <li><strong>Equipos de gran tamaño o peso (UPS de alta capacidad, servidores en rack, equipos superiores a 45 kg):</strong> por sus características, el envío de estos equipos se cotiza de forma individualizada con un asesor antes de la compra. En estos casos, el sitio no mostrará una tarifa automática; el comprador será atendido por nuestro equipo para acordar el valor, la transportadora y las condiciones de entrega. La compra solo se completa una vez aceptada dicha cotización.</li>
+                <li><strong>Equipos que viajan en camión (UPS de 15 kVA o más, bancos de baterías grandes, gabinetes de piso, transformadores de 15 kVA o más y paneles solares de 300 W o más), envíos de alto valor y destinos apartados:</strong> fuera de Bogotá, estos envíos se cotizan de forma individualizada con un asesor antes de la compra. En estos casos, el sitio no mostrará una tarifa automática; el comprador será atendido por nuestro equipo para acordar el valor, la transportadora y las condiciones de entrega. La compra solo se completa una vez aceptada dicha cotización.</li>
               </ul>
             </section>
             <section>
@@ -206,7 +206,7 @@ export default function LegalPage() {
 
         <div className="mt-12 pt-6 border-t border-border">
           <p className="text-xs text-muted-foreground">
-            Última actualización: julio 2026 ·{" "}
+            Última actualización: diciembre 2026 ·{" "}
             <Link to="/" className="underline hover:text-primary">Volver al inicio</Link>
           </p>
         </div>

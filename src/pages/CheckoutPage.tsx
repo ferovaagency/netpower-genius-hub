@@ -7,6 +7,7 @@ import { formatCOP, categories, findProductById, decreaseInventory } from "@/dat
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import DataConsentCheckbox from "@/components/DataConsentCheckbox";
+import { CIUDADES, cotizarEnvio, DEPARTAMENTOS, lineaDeEnvio, type Envio } from "@/lib/envio";
 import { aItemGa4, guardarCompraPendiente, trackInicioCheckout, trackWhatsAppClick } from "@/lib/analytics";
 
 const WHATSAPP = "573020105169";
@@ -83,6 +84,11 @@ export default function CheckoutPage() {
     name: "", email: "", phone: "", idType: "CC", idNumber: "",
     address: "", city: "", department: "", notes: "",
   });
+  // Quien recibe: mientras no se toque, es la misma persona que compra.
+  const [recipientName, setRecipientName] = useState<string | null>(null);
+  const [recipientPhone, setRecipientPhone] = useState<string | null>(null);
+  const recibeNombre = recipientName ?? form.name;
+  const recibeTelefono = recipientPhone ?? form.phone;
 
   // Los precios ya incluyen IVA — no se suma
   const subtotal = totalPrice;
@@ -99,11 +105,42 @@ export default function CheckoutPage() {
     inDateRange &&
     (transferMethods as readonly string[]).includes(paymentMethod);
   const discount = discountApplies ? Math.round(subtotal * 0.03) : 0;
-  const total = subtotal - discount;
+
+  // ─── Envío: lo calcula la base con el carrito y la ciudad (src/lib/envio.ts) ───
+  const [envio, setEnvio] = useState<Envio | null>(null);
+  const [envioError, setEnvioError] = useState(false);
+  const [envioIntento, setEnvioIntento] = useState(0);
+  const ciudad = form.city.trim();
+  const destinoListo = !!form.department && ciudad.length >= 3;
+  const lineasEnvio = JSON.stringify(items.map((i) => ({ productId: i.product.id, quantity: i.quantity })));
+
+  useEffect(() => {
+    // Lo calculado antes ya no vale: con otro destino u otro carrito cambia el total.
+    setEnvio(null);
+    setEnvioError(false);
+    if (!destinoListo || lineasEnvio === "[]") return;
+    let vigente = true;
+    const espera = window.setTimeout(() => {
+      cotizarEnvio(JSON.parse(lineasEnvio), form.department, ciudad)
+        .then((e) => { if (vigente) setEnvio(e); })
+        .catch((err) => {
+          console.error("Cotizar envío:", err);
+          if (vigente) setEnvioError(true);
+        });
+    }, 500);
+    return () => { vigente = false; window.clearTimeout(espera); };
+  }, [destinoListo, lineasEnvio, form.department, ciudad, envioIntento]);
+
+  const envioPorCotizar = envio?.estado === "cotizar";
+  const envioListo = !!envio && !envioPorCotizar;
+  const costoEnvio = envioListo ? envio.costo : 0;
+
+  const totalProductos = subtotal - discount;
+  const total = totalProductos + costoEnvio;
 
   const update = (field: string, value: string) => setForm(prev => ({ ...prev, [field]: value }));
 
-  const isFormValid = !!(form.name && form.email && form.phone && form.idNumber && form.address && form.city && form.department);
+  const isFormValid = !!(form.name && form.email && form.phone && form.idNumber && form.address && ciudad && form.department && recibeNombre && recibeTelefono);
   const requiresReceipt = ["bancolombia", "nequi", "daviplata", "breb"].includes(paymentMethod);
 
   const validateStock = () => {
@@ -118,9 +155,22 @@ export default function CheckoutPage() {
     return stockIssue;
   };
 
+  const pedirCotizacionEnvio = () => {
+    const lineas = items.map((i) => `• ${i.product.name} (x${i.quantity})`).join("\n");
+    const msg =
+      `Hola, quiero comprar en netpowerit.co y necesito el valor del envío.\n\n` +
+      `📦 *Productos:*\n${lineas}\n\n💵 *Valor de los productos:* ${formatCOP(totalProductos)}\n` +
+      `📍 *Destino:* ${ciudad}, ${form.department}` +
+      (form.name ? `\n👤 *Nombre:* ${form.name}` : "");
+    trackWhatsAppClick({ origen: "checkout_envio" });
+    window.open(`https://wa.me/${WHATSAPP}?text=${encodeURIComponent(msg)}`, "_blank");
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!isFormValid) { toast.error("Completa todos los campos obligatorios"); return; }
+    if (envioPorCotizar) { toast.error("Este envío se cotiza antes de pagar. Escríbenos por WhatsApp"); return; }
+    if (!envioListo) { toast.error("Espera a que se calcule el envío"); return; }
     if (!paymentMethod) { toast.error("Selecciona un método de pago"); return; }
     if (!consent) { toast.error("Debes aceptar la Política de Tratamiento de Datos Personales"); return; }
     if (requiresReceipt && !receipt) { toast.error("Sube tu comprobante de pago"); return; }
@@ -149,9 +199,14 @@ export default function CheckoutPage() {
         unitPrice: i.product.salePrice || i.product.price,
       }));
 
+      // El envío va como una línea más para que el total cuadre en el servidor.
+      const lineasPedido = [...orderItems, ...lineaDeEnvio(costoEnvio)];
+
       const shippingAddress = {
+        recipient_name: recibeNombre,
+        recipient_phone: recibeTelefono,
         address: form.address,
-        city: form.city,
+        city: ciudad,
         department: form.department,
         idType: form.idType,
         idNumber: form.idNumber,
@@ -165,7 +220,7 @@ export default function CheckoutPage() {
             reference: orderRef,
             amountCOP: total,
             customer: { name: form.name, email: form.email, phone: form.phone },
-            items: orderItems,
+            items: lineasPedido,
             shipping_address: shippingAddress,
             redirectBaseUrl: window.location.origin,
           },
@@ -178,7 +233,7 @@ export default function CheckoutPage() {
         // comprador a /resultado-pago y la verificacion diga APPROVED.
         guardarCompraPendiente({
           reference: orderRef,
-          value: total,
+          value: totalProductos,
           currency: "COP",
           payment_method: "wompi",
           item_count: orderItems.length,
@@ -210,8 +265,8 @@ export default function CheckoutPage() {
         customer_name: form.name,
         customer_email: form.email,
         customer_phone: form.phone,
-        customer_city: form.city,
-        items: orderItems,
+        customer_city: ciudad,
+        items: lineasPedido,
         subtotal,
         discount_amount: discount,
         total,
@@ -230,7 +285,7 @@ export default function CheckoutPage() {
       // pedido figure `completed`.
       guardarCompraPendiente({
         reference: orderRef,
-        value: total,
+        value: totalProductos,
         currency: "COP",
         payment_method: paymentMethod,
         item_count: orderItems.length,
@@ -253,9 +308,10 @@ export default function CheckoutPage() {
       const msg =
         `🛒 *NUEVO PEDIDO #${orderRef} - NetPower IT*\n\n` +
         `👤 *Cliente:* ${form.name}\n📧 ${form.email}\n📱 ${form.phone}\n🪪 ${form.idType} ${form.idNumber}\n\n` +
-        `📍 *Envío:*\n${form.address}\n${form.city}, ${form.department}\n\n` +
+        `📍 *Envío:*\nRecibe: ${recibeNombre}, ${recibeTelefono}\n${form.address}\n${ciudad}, ${form.department}\n\n` +
         `📦 *Productos:*\n${itemLines}\n\n` +
-        `💵 *TOTAL: ${formatCOP(total)}* (IVA incluido, envío a calcular)\n\n` +
+        `🚚 *Envío:* ${costoEnvio > 0 ? formatCOP(costoEnvio) : envio?.estado === "digital" ? "No aplica, entrega digital" : "Gratis"}\n` +
+        `💵 *TOTAL: ${formatCOP(total)}* (IVA incluido)\n\n` +
         `💳 *Método:* ${methodLabel}\n` +
         (receiptUrl ? `📎 Comprobante: ${receiptUrl}\n` : "") +
         (form.notes ? `\n📝 Notas: ${form.notes}` : "");
@@ -350,19 +406,45 @@ export default function CheckoutPage() {
             </div>
 
             <div className="bg-card rounded-xl border border-border p-6 shadow-card space-y-4">
-              <h2 className="font-bold text-foreground text-lg flex items-center gap-2"><Truck className="w-5 h-5 text-primary" /> Dirección de Envío</h2>
+              <h2 className="font-bold text-foreground text-lg flex items-center gap-2"><Truck className="w-5 h-5 text-primary" /> Datos de Envío</h2>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                  <label htmlFor="envio-nombre" className="block text-xs font-semibold text-muted-foreground mb-1">Nombre de quien recibe *</label>
+                  <input id="envio-nombre" type="text" value={recibeNombre} onChange={e => setRecipientName(e.target.value)} autoComplete="shipping name" className="w-full h-10 px-3 rounded-lg border border-border bg-background text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/30 transition" required />
+                </div>
+                <div>
+                  <label htmlFor="envio-telefono" className="block text-xs font-semibold text-muted-foreground mb-1">Teléfono de quien recibe *</label>
+                  <input id="envio-telefono" type="tel" value={recibeTelefono} onChange={e => setRecipientPhone(e.target.value)} autoComplete="shipping tel" className="w-full h-10 px-3 rounded-lg border border-border bg-background text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/30 transition" required />
+                </div>
+              </div>
               <div>
                 <label className="block text-xs font-semibold text-muted-foreground mb-1">Dirección *</label>
                 <input type="text" value={form.address} onChange={e => update("address", e.target.value)} placeholder="Calle, número, barrio" className="w-full h-10 px-3 rounded-lg border border-border bg-background text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/30 transition" required />
               </div>
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-semibold text-muted-foreground mb-1">Ciudad *</label>
-                  <input type="text" value={form.city} onChange={e => update("city", e.target.value)} className="w-full h-10 px-3 rounded-lg border border-border bg-background text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/30 transition" required />
+                  <label htmlFor="envio-departamento" className="block text-xs font-semibold text-muted-foreground mb-1">Departamento *</label>
+                  <select
+                    id="envio-departamento"
+                    value={form.department}
+                    onChange={e => {
+                      const department = e.target.value;
+                      // Bogotá no necesita escribir la ciudad; al cambiar de departamento la anterior ya no sirve.
+                      setForm(prev => ({ ...prev, department, city: department === "Bogotá D.C." ? "Bogotá" : "" }));
+                    }}
+                    className="w-full h-10 px-3 rounded-lg border border-border bg-background text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/30 transition"
+                    required
+                  >
+                    <option value="">Elige el departamento</option>
+                    {DEPARTAMENTOS.map(d => <option key={d} value={d}>{d}</option>)}
+                  </select>
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-muted-foreground mb-1">Departamento *</label>
-                  <input type="text" value={form.department} onChange={e => update("department", e.target.value)} className="w-full h-10 px-3 rounded-lg border border-border bg-background text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/30 transition" required />
+                  <label htmlFor="envio-ciudad" className="block text-xs font-semibold text-muted-foreground mb-1">Ciudad o municipio *</label>
+                  <input id="envio-ciudad" type="text" list="envio-ciudades" value={form.city} onChange={e => update("city", e.target.value)} disabled={!form.department} placeholder={form.department ? "" : "Primero elige el departamento"} className="w-full h-10 px-3 rounded-lg border border-border bg-background text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/30 transition placeholder:text-muted-foreground disabled:opacity-60" required />
+                  <datalist id="envio-ciudades">
+                    {(CIUDADES[form.department] ?? []).map(c => <option key={c} value={c} />)}
+                  </datalist>
                 </div>
               </div>
               <div>
@@ -508,22 +590,45 @@ export default function CheckoutPage() {
 
                 <div className="flex justify-between">
                   <span className="text-muted-foreground">Envío</span>
-                  <span className="font-medium text-muted-foreground italic">A calcular</span>
+                  {envioListo ? (
+                    <span className="font-medium text-foreground">
+                      {costoEnvio > 0 ? formatCOP(costoEnvio) : envio.estado === "digital" ? "Entrega digital" : "Gratis"}
+                    </span>
+                  ) : (
+                    <span className="font-medium text-muted-foreground italic">
+                      {envioPorCotizar ? "Por cotizar" : envioError ? "Sin calcular" : destinoListo ? "Calculando..." : "Elige tu ciudad"}
+                    </span>
+                  )}
                 </div>
+
+                {envioPorCotizar && (
+                  <div className="text-xs text-foreground bg-muted rounded-lg p-3 space-y-2">
+                    <p>Por el tamaño del equipo o por el destino, este envío lo cotizamos antes de que pagues.</p>
+                    <button type="button" onClick={pedirCotizacionEnvio} className="w-full h-10 rounded-lg bg-success text-success-foreground font-semibold hover:opacity-90 transition">
+                      Pedir el valor del envío por WhatsApp
+                    </button>
+                  </div>
+                )}
+                {envioError && (
+                  <div className="text-xs text-foreground bg-muted rounded-lg p-3 flex items-center justify-between gap-2">
+                    <span>No pudimos calcular el envío.</span>
+                    <button type="button" onClick={() => setEnvioIntento(n => n + 1)} className="font-semibold text-primary hover:underline">Reintentar</button>
+                  </div>
+                )}
               </div>
               <div className="border-t border-border pt-3 flex justify-between">
-                <span className="font-bold text-foreground">Total</span>
+                <span className="font-bold text-foreground">{envioListo ? "Total" : "Total sin envío"}</span>
                 <span className="text-xl font-extrabold text-primary">{formatCOP(total)}</span>
               </div>
 
               <p className="text-[10px] text-muted-foreground">
-                * Precios incluyen IVA. Envío se calcula al confirmar.
+                * Precios incluyen IVA. El envío depende de los productos y de la ciudad.
               </p>
 
               <DataConsentCheckbox checked={consent} onChange={setConsent} id="checkout-consent" />
               <button
                 type="submit"
-                disabled={loading || !isFormValid || !paymentMethod || (requiresReceipt && !receipt) || !consent}
+                disabled={loading || !isFormValid || !envioListo || !paymentMethod || (requiresReceipt && !receipt) || !consent}
                 className="w-full h-12 rounded-lg bg-primary text-primary-foreground font-semibold shadow-button hover:opacity-90 transition-all flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 {loading ? (
