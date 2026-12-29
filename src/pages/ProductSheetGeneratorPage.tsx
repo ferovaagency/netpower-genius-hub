@@ -13,6 +13,7 @@ import {
   X,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import { generarConIA } from "@/lib/ia";
 import { categories, brands } from "@/data/store-data";
 import { motion, AnimatePresence } from "framer-motion";
 import { useNavigate, useSearchParams } from "react-router-dom";
@@ -187,9 +188,7 @@ export default function ProductSheetGeneratorPage() {
     });
 
     try {
-      const { data, error: invokeError } = await supabase.functions.invoke("generate-product-sheet", {
-        body: { productName, brand, category, sku, specs, additionalNotes: aiNotes },
-      });
+      const { data, error: invokeError } = await generarConIA("generate-product-sheet", { productName, brand, category, sku, specs, additionalNotes: aiNotes });
 
       if (invokeError) throw new Error(await extractEdgeFunctionError(invokeError));
       if (data?.error) throw new Error(data.error);

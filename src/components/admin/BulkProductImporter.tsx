@@ -1,6 +1,7 @@
 import { useRef, useState, type ChangeEvent } from 'react';
 import { Loader2, Sparkles, CheckCircle2, AlertCircle, FileSpreadsheet, Upload } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
+import { generarConIA } from '@/lib/ia';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
@@ -88,21 +89,19 @@ export default function BulkProductImporter({ onCompleted }: BulkProductImporter
 
       try {
         const inferredCategory = inferCategoryForBulkProduct(row);
-        const generated = await supabase.functions.invoke('generate-description', {
-          body: {
-            productName: row.name,
-            price: row.price ?? null,
-            condition: DEFAULT_CONDITION,
-            warranty: DEFAULT_WARRANTY,
-            additionalNotes: [
-              row.brand,
-              row.category ? `Categoría sugerida: ${row.category}` : null,
-              row.description,
-              row.shortDescription,
-              row.notes,
-              `Categoría obligatoria final: ${inferredCategory}`,
-            ].filter(Boolean).join(' | '),
-          },
+        const generated = await generarConIA('generate-description', {
+          productName: row.name,
+          price: row.price ?? null,
+          condition: DEFAULT_CONDITION,
+          warranty: DEFAULT_WARRANTY,
+          additionalNotes: [
+            row.brand,
+            row.category ? `Categoría sugerida: ${row.category}` : null,
+            row.description,
+            row.shortDescription,
+            row.notes,
+            `Categoría obligatoria final: ${inferredCategory}`,
+          ].filter(Boolean).join(' | '),
         });
 
         if (generated.error) throw generated.error;

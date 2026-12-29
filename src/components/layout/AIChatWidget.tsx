@@ -8,13 +8,12 @@ import { products, formatCOP, categories } from "@/data/store-data";
 import { useNavigate } from "react-router-dom";
 import { Product } from "@/types/store";
 import { supabase } from "@/integrations/supabase/client";
+import { chatConIA } from "@/lib/ia";
 import DataConsentCheckbox from "@/components/DataConsentCheckbox";
 import { trackCotizacionEnviada, trackCotizarClick } from "@/lib/analytics";
 import { getAttributionForDetails, hasClickId, getCanal } from "@/lib/attribution";
 
 type Msg = { role: "user" | "assistant"; content: string };
-
-const CHAT_URL = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/sales-chat`;
 
 type CatalogItem = { id: string; slug: string; name: string; brand: string; category: string; price: number; sale_price: number | null; stock: number };
 
@@ -371,18 +370,10 @@ export default function AIChatWidget() {
       let assistantSoFar = "";
 
       try {
-        const resp = await fetch(CHAT_URL, {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY}`,
-            apikey: import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY,
-          },
-          body: JSON.stringify({
-            messages: allMessages,
-            mode,
-            catalog: buildCatalogContext(dbCatalog),
-          }),
+        const resp = await chatConIA({
+          messages: allMessages,
+          mode,
+          catalog: buildCatalogContext(dbCatalog),
         });
 
         if (!resp.ok || !resp.body) {

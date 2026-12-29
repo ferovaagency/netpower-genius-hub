@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { Helmet } from "react-helmet-async";
 import { ArrowLeft, Loader2, Sparkles, Save, Eye } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import { generarConIA } from "@/lib/ia";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -47,7 +48,7 @@ export default function AdminBlogGeneratorPage() {
     }
     setGenerando(true);
     try {
-      const { data, error } = await supabase.functions.invoke("generate-blog-post", { body: form });
+      const { data, error } = await generarConIA("generate-blog-post", form);
       if (error) throw error;
       if (data?.error) throw new Error(data.error);
       setBlog(data);
