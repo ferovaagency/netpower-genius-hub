@@ -11,6 +11,7 @@ import { useVisibleInterval } from "@/hooks/useVisibleInterval";
 import { CheckCircle, XCircle, Search, Loader2, Eye, Trash2, Package, Users, ShoppingBag, Bell, Pencil, FileText, Mail, Phone, MessageCircle, Download, LayoutDashboard, Sparkles, Newspaper, Tags, Store, LogOut, Menu, X } from "lucide-react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { descargarCatalogo } from "@/lib/exportProducts";
+import { ESTADOS_PEDIDO, METODOS_PAGO, POR_ATENDER } from "@/lib/estado-pedido";
 import { AdminResumen } from "@/components/admin/AdminResumen";
 
 // ── NAVEGACION ──────────────────────────────────────────────────
@@ -384,19 +385,41 @@ export default function AdminPage() {
   const [selectedOrder, setSelectedOrder] = useState<any>(null);
   const [loadingOrders, setLoadingOrders] = useState(true);
 
+  const [errorPedidos, setErrorPedidos] = useState(false);
+
   const fetchOrders = useCallback(async () => {
     const twoWeeksAgo = new Date(Date.now() - 14 * 24 * 60 * 60 * 1000).toISOString();
-    const { data } = await supabase.from("orders").select("*")
+    const { data, error } = await supabase.from("orders").select("*")
       .or(`created_at.gte.${twoWeeksAgo},status.neq.delivered`)
       .order("created_at", { ascending: false });
-    setOrders(data || []);
+    // Si falla, se dice: antes un error se veia igual que "No hay pedidos".
+    setErrorPedidos(!!error);
+    if (!error) setOrders(data || []);
     setLoadingOrders(false);
   }, []);
 
-  useEffect(() => { fetchOrders(); }, [fetchOrders]);
+  // Se cargaba una sola vez: con el admin abierto no aparecian los nuevos.
+  useVisibleInterval(fetchOrders, 30000);
+  const pedidosPorAtender = orders.filter(o => POR_ATENDER.has(o.status)).length;
+
+  const verComprobante = async (ruta: string) => {
+    const pestana = window.open("", "_blank");
+    const { data, error } = await supabase.storage.from("receipts").createSignedUrl(ruta, 300);
+    if (error || !data?.signedUrl) {
+      pestana?.close();
+      toast({ title: "No se pudo abrir el comprobante", variant: "destructive" });
+      return;
+    }
+    if (pestana) pestana.location.href = data.signedUrl;
+    else window.location.href = data.signedUrl;
+  };
 
   const updateOrderStatus = async (id: string, status: string) => {
-    await supabase.from("orders").update({ status, updated_at: new Date().toISOString() }).eq("id", id);
+    const { error } = await supabase.from("orders").update({ status, updated_at: new Date().toISOString() }).eq("id", id);
+    if (error) {
+      toast({ title: "No se pudo cambiar el estado", variant: "destructive" });
+      return;
+    }
     setOrders(prev => prev.map(o => o.id === id ? { ...o, status } : o));
     toast({ title: "Estado actualizado" });
   };
@@ -407,9 +430,8 @@ export default function AdminPage() {
   );
 
   const statusBadge = (s: string) => {
-    const map: Record<string, string> = { pending: "bg-yellow-100 text-yellow-800", paid: "bg-blue-100 text-blue-800", shipped: "bg-orange-100 text-orange-800", delivered: "bg-green-100 text-green-800", cancelled: "bg-red-100 text-red-800" };
-    const labels: Record<string, string> = { pending: "Pendiente", paid: "Pagado", shipped: "Enviado", delivered: "Entregado", cancelled: "Cancelado" };
-    return <span className={`px-2 py-0.5 rounded-full text-xs font-semibold ${map[s] || "bg-gray-100 text-gray-700"}`}>{labels[s] || s}</span>;
+    const e = ESTADOS_PEDIDO[s];
+    return <span className={`px-2 py-0.5 rounded-full text-xs font-semibold whitespace-nowrap ${e?.clase || "bg-gray-100 text-gray-700"}`}>{e?.label || s}</span>;
   };
 
   // ── USUARIOS ──────────────────────────────────────────────────
@@ -690,7 +712,7 @@ export default function AdminPage() {
               <div key={g.grupo}>
                 <p className="admin-side__group">{g.grupo}</p>
                 {g.items.map((item) => {
-                  const badge = item.id === "cotizaciones" ? newQuotesCount : item.id === "aprobaciones" ? pendingCount : 0;
+                  const badge = item.id === "pedidos" ? pedidosPorAtender : item.id === "cotizaciones" ? newQuotesCount : item.id === "aprobaciones" ? pendingCount : 0;
                   return (
                     <button
                       key={item.id}
@@ -1017,6 +1039,11 @@ export default function AdminPage() {
               <Search className="w-4 h-4 text-muted-foreground" />
               <Input placeholder="Buscar por referencia o email..." value={orderSearch} onChange={e => setOrderSearch(e.target.value)} className="max-w-xs" />
             </div>
+            {errorPedidos && (
+              <p role="alert" className="mb-4 rounded-lg bg-red-100 text-red-800 px-4 py-3 text-sm">
+                No se pudieron cargar los pedidos, así que la lista puede estar incompleta. Recarga la página o vuelve a iniciar sesión.
+              </p>
+            )}
             {loadingOrders ? <div className="flex justify-center py-10"><Loader2 className="w-6 h-6 animate-spin" /></div> : (
               <div className="overflow-x-auto rounded-xl border border-border">
                 <table className="w-full text-sm">
@@ -1044,25 +1071,23 @@ export default function AdminPage() {
                         <td className="px-4 py-3" onClick={e => e.stopPropagation()}>
                           <select value={o.status} onChange={e => updateOrderStatus(o.id, e.target.value)}
                             className="text-xs border border-border rounded-lg px-2 py-1 bg-background focus:outline-none">
-                            <option value="pending">Pendiente</option>
-                            <option value="paid">Pagado</option>
-                            <option value="shipped">Enviado</option>
-                            <option value="delivered">Entregado</option>
-                            <option value="cancelled">Cancelado</option>
+                            {Object.entries(ESTADOS_PEDIDO).map(([valor, { label }]) => (
+                              <option key={valor} value={valor}>{label}</option>
+                            ))}
                           </select>
                         </td>
                       </tr>
                     ))}
                   </tbody>
                 </table>
-                {filteredOrders.length === 0 && <p className="text-center text-muted-foreground py-8">No hay pedidos</p>}
+                {filteredOrders.length === 0 && !errorPedidos && <p className="text-center text-muted-foreground py-8">No hay pedidos</p>}
               </div>
             )}
 
             {/* Modal detalle pedido */}
             {selectedOrder && (
               <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4" onClick={() => setSelectedOrder(null)}>
-                <div className="bg-card rounded-2xl p-6 w-full max-w-lg shadow-xl" onClick={e => e.stopPropagation()}>
+                <div className="bg-card rounded-2xl p-6 w-full max-w-lg max-h-[90vh] overflow-y-auto shadow-xl" onClick={e => e.stopPropagation()}>
                   <div className="flex justify-between items-start mb-4">
                     <div>
                       <h3 className="font-bold text-lg">Pedido #{selectedOrder.reference}</h3>
@@ -1075,12 +1100,30 @@ export default function AdminPage() {
                     <p><span className="font-semibold">Email:</span> {selectedOrder.customer_email}</p>
                     <p><span className="font-semibold">Teléfono:</span> {selectedOrder.customer_phone}</p>
                     <p><span className="font-semibold">Estado:</span> {statusBadge(selectedOrder.status)}</p>
+                    <p><span className="font-semibold">Método de pago:</span> {METODOS_PAGO[selectedOrder.payment_method] || selectedOrder.payment_method || "—"}</p>
+                    {selectedOrder.payment_reference && (
+                      <p><span className="font-semibold">Transacción de Wompi:</span> {selectedOrder.payment_reference}</p>
+                    )}
+                    <p><span className="font-semibold">Dirección de envío:</span> {[
+                      selectedOrder.shipping_address?.address,
+                      selectedOrder.shipping_address?.city || selectedOrder.customer_city,
+                      selectedOrder.shipping_address?.department,
+                    ].filter(Boolean).join(", ") || "—"}</p>
+                    {selectedOrder.shipping_address?.idNumber && (
+                      <p><span className="font-semibold">Documento:</span> {selectedOrder.shipping_address.idType} {selectedOrder.shipping_address.idNumber}</p>
+                    )}
+                    {selectedOrder.shipping_address?.notes && (
+                      <p><span className="font-semibold">Notas:</span> {selectedOrder.shipping_address.notes}</p>
+                    )}
+                    {selectedOrder.receipt_url && (
+                      <Button size="sm" variant="outline" className="mt-2" onClick={() => verComprobante(selectedOrder.receipt_url)}>Ver comprobante</Button>
+                    )}
                   </div>
                   <div className="border rounded-xl overflow-hidden mb-4">
                     {Array.isArray(selectedOrder.items) && selectedOrder.items.map((item: any, i: number) => (
                       <div key={i} className="flex justify-between px-4 py-2.5 text-sm border-b border-border last:border-0">
                         <span>{item.name} x{item.quantity}</span>
-                        <span className="font-semibold">${(item.price * item.quantity).toLocaleString("es-CO")} COP</span>
+                        <span className="font-semibold">${((item.unitPrice ?? item.price ?? 0) * item.quantity).toLocaleString("es-CO")} COP</span>
                       </div>
                     ))}
                     <div className="flex justify-between px-4 py-3 bg-muted/30 font-bold text-sm">
