@@ -93,19 +93,6 @@ export default function CheckoutPage() {
   // Los precios ya incluyen IVA — no se suma
   const subtotal = totalPrice;
 
-  // ─── Descuento Mundialista 3% (transferencias, 1 mayo - 30 junio 2026) ───
-  const DISCOUNT_ACTIVE = true;
-  const DISCOUNT_START = new Date("2026-05-01");
-  const DISCOUNT_END = new Date("2026-06-30T23:59:59");
-  const transferMethods = ["bancolombia", "nequi", "daviplata", "breb"] as const;
-  const today = new Date();
-  const inDateRange = today >= DISCOUNT_START && today <= DISCOUNT_END;
-  const discountApplies =
-    DISCOUNT_ACTIVE &&
-    inDateRange &&
-    (transferMethods as readonly string[]).includes(paymentMethod);
-  const discount = discountApplies ? Math.round(subtotal * 0.03) : 0;
-
   // ─── Envío: lo calcula la base con el carrito y la ciudad (src/lib/envio.ts) ───
   const [envio, setEnvio] = useState<Envio | null>(null);
   const [envioError, setEnvioError] = useState(false);
@@ -135,8 +122,7 @@ export default function CheckoutPage() {
   const envioListo = !!envio && !envioPorCotizar;
   const costoEnvio = envioListo ? envio.costo : 0;
 
-  const totalProductos = subtotal - discount;
-  const total = totalProductos + costoEnvio;
+  const total = subtotal + costoEnvio;
 
   const update = (field: string, value: string) => setForm(prev => ({ ...prev, [field]: value }));
 
@@ -159,7 +145,7 @@ export default function CheckoutPage() {
     const lineas = items.map((i) => `• ${i.product.name} (x${i.quantity})`).join("\n");
     const msg =
       `Hola, quiero comprar en netpowerit.co y necesito el valor del envío.\n\n` +
-      `📦 *Productos:*\n${lineas}\n\n💵 *Valor de los productos:* ${formatCOP(totalProductos)}\n` +
+      `📦 *Productos:*\n${lineas}\n\n💵 *Valor de los productos:* ${formatCOP(subtotal)}\n` +
       `📍 *Destino:* ${ciudad}, ${form.department}` +
       (form.name ? `\n👤 *Nombre:* ${form.name}` : "");
     trackWhatsAppClick({ origen: "checkout_envio" });
@@ -233,7 +219,7 @@ export default function CheckoutPage() {
         // comprador a /resultado-pago y la verificacion diga APPROVED.
         guardarCompraPendiente({
           reference: orderRef,
-          value: totalProductos,
+          value: subtotal,
           currency: "COP",
           payment_method: "wompi",
           item_count: orderItems.length,
@@ -268,7 +254,6 @@ export default function CheckoutPage() {
         customer_city: ciudad,
         items: lineasPedido,
         subtotal,
-        discount_amount: discount,
         total,
         status: "pending_verification",
         payment_method: paymentMethod,
@@ -285,7 +270,7 @@ export default function CheckoutPage() {
       // pedido figure `completed`.
       guardarCompraPendiente({
         reference: orderRef,
-        value: totalProductos,
+        value: subtotal,
         currency: "COP",
         payment_method: paymentMethod,
         item_count: orderItems.length,
@@ -565,28 +550,6 @@ export default function CheckoutPage() {
                   <span className="text-muted-foreground">Subtotal</span>
                   <span className="font-medium text-foreground">{formatCOP(subtotal)}</span>
                 </div>
-
-                {discountApplies && (
-                  <div className="flex justify-between text-green-600">
-                    <span className="flex items-center gap-1">🎉 Descuento Mundialista 3%</span>
-                    <span className="font-medium">- {formatCOP(discount)}</span>
-                  </div>
-                )}
-
-                {paymentMethod &&
-                  !discountApplies &&
-                  (transferMethods as readonly string[]).includes(paymentMethod) &&
-                  !inDateRange && (
-                    <div className="text-xs text-muted-foreground bg-yellow-50 border border-yellow-200 rounded-lg p-2">
-                      ℹ️ Descuento Mundialista válido del 1 mayo al 30 junio pagando con transferencia.
-                    </div>
-                  )}
-
-                {paymentMethod === "wompi" && (
-                  <div className="text-xs text-muted-foreground bg-orange-50 border border-orange-200 rounded-lg p-2">
-                    ℹ️ El descuento Mundialista no aplica pagando con Wompi.
-                  </div>
-                )}
 
                 <div className="flex justify-between">
                   <span className="text-muted-foreground">Envío</span>
