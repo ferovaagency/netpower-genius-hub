@@ -7,6 +7,7 @@
 // Si falla el registro, la persona igual se va a WhatsApp.
 
 import { getAttributionForDetails, getCanal } from "@/lib/attribution";
+import { idsGa } from "@/lib/ga-ids";
 
 /** Codigo corto, legible en un chat y dificil de confundir.
  *  Sin 0/O ni 1/I/L: alguien va a tener que leerlo en voz alta alguna vez. */
@@ -68,7 +69,8 @@ export function registrarClicWhatsApp(d: DatosClicWhatsApp): void {
         product_sku: d.productSku ?? null,
         product_name: d.productName ?? null,
         canal: getCanal(),
-        atribucion: getAttributionForDetails(),
+        // Con los ids de GA4, la venta que se cierre por chat queda unida a esta visita.
+        atribucion: { ...getAttributionForDetails(), ...idsGa() },
       }),
     })
       .then((r) => {

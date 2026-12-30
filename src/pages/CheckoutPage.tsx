@@ -8,7 +8,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import DataConsentCheckbox from "@/components/DataConsentCheckbox";
 import { CIUDADES, cotizarEnvio, DEPARTAMENTOS, lineaDeEnvio, type Envio } from "@/lib/envio";
-import { aItemGa4, guardarCompraPendiente, trackInicioCheckout, trackWhatsAppClick } from "@/lib/analytics";
+import { aItemGa4, trackInicioCheckout, trackWhatsAppClick } from "@/lib/analytics";
+import { anotarVisitaDelPedido } from "@/lib/medicion-pedido";
 
 const WHATSAPP = "573020105169";
 
@@ -176,6 +177,7 @@ export default function CheckoutPage() {
 
     try {
       const orderRef = `ORD-${Date.now()}`;
+      const visitaAnotada = anotarVisitaDelPedido(orderRef);
 
       const orderItems = items.map((i) => ({
         productId: i.product.id,
@@ -214,17 +216,8 @@ export default function CheckoutPage() {
         if (error) throw error;
         if (!data?.checkoutUrl) throw new Error("No se pudo generar el enlace de pago");
 
-        // El evento de compra NO se emite aqui: todavia no hay pago. Se guarda
-        // lo minimo para poder emitirlo con su valor cuando Wompi devuelva al
-        // comprador a /resultado-pago y la verificacion diga APPROVED.
-        guardarCompraPendiente({
-          reference: orderRef,
-          value: subtotal,
-          currency: "COP",
-          payment_method: "wompi",
-          item_count: orderItems.length,
-          items: items.map((i) => aItemGa4(i.product, i.quantity)),
-        });
+        // La compra se mide en el servidor cuando el pago queda confirmado.
+        await visitaAnotada;
 
         // Redirect to Wompi — payment must complete there before order is confirmed
         window.location.href = data.checkoutUrl;
@@ -263,19 +256,9 @@ export default function CheckoutPage() {
       } as never);
       if (orderErr) throw orderErr;
 
-      // El pedido queda en `pending_verification`: el cliente dice que pago,
-      // pero nadie ha confirmado el pago todavia. Una compra es una compra solo
-      // cuando el dinero entro, asi que aqui NO se emite `compra_completada`.
-      // Se guarda el dato y el evento se emite en /resultado-pago cuando el
-      // pedido figure `completed`.
-      guardarCompraPendiente({
-        reference: orderRef,
-        value: subtotal,
-        currency: "COP",
-        payment_method: paymentMethod,
-        item_count: orderItems.length,
-        items: items.map((i) => aItemGa4(i.product, i.quantity)),
-      });
+      // El pedido queda en `pending_verification`: nadie ha confirmado el pago.
+      // La compra se mide cuando un administrador lo marca pagado.
+      await visitaAnotada;
 
       decreaseInventory(items.map((item) => ({ productId: item.product.id, quantity: item.quantity })));
 
