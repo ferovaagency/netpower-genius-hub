@@ -3,6 +3,7 @@ import { Link, useParams } from "react-router-dom";
 import { Helmet } from "react-helmet-async";
 import { MessageCircle, FileText } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import { leerCopia } from "@/lib/copia";
 import { sanitizeHtml } from "@/lib/sanitize";
 import { extraerFaq, conIndice, minutosDeLectura } from "@/lib/blog";
 import { tituloPagina, descripcionPagina } from "@/lib/seo";
@@ -53,6 +54,10 @@ function fecha(valor: string) {
   return new Date(valor).toLocaleDateString("es-CO", { day: "numeric", month: "long", year: "numeric", timeZone: "America/Bogota" });
 }
 
+/** El articulo, los otros articulos y sus productos salen de una sola lectura. */
+const leerArticulo = (slug: string) =>
+  leerCopia<{ articulo: Blog | null; otros: Resumen[]; productos: ProductoArticulo[] }>("articulo", { slug });
+
 export default function BlogPostPage() {
   const { slug } = useParams<{ slug: string }>();
   const [blog, setBlog] = useState<Blog | null>(null);
@@ -63,24 +68,41 @@ export default function BlogPostPage() {
 
   useEffect(() => {
     if (!slug) return;
+    let vigente = true;
     setLoading(true);
-    (supabase.from("blogs" as any) as any)
-      .select("*").eq("slug", slug).eq("publicado", true).maybeSingle()
-      .then(({ data }: any) => { setBlog(data as Blog | null); setLoading(false); });
+    void (async () => {
+      let encontrado = (await leerArticulo(slug))?.articulo ?? null;
+      // Recien publicado o sin copia: se busca en la base.
+      if (!encontrado) {
+        const { data } = await (supabase.from("blogs" as any) as any)
+          .select("*").eq("slug", slug).eq("publicado", true).maybeSingle();
+        encontrado = data as Blog | null;
+      }
+      if (!vigente) return;
+      setBlog(encontrado);
+      setLoading(false);
+    })();
+    return () => { vigente = false; };
   }, [slug]);
 
   useEffect(() => {
     if (!blog) return;
-    (supabase.from("blogs" as any) as any)
-      .select("slug,h1,resumen_intro,industria,imagen_portada,imagen_alt")
-      .eq("publicado", true).neq("slug", blog.slug)
-      .order("fecha_publicacion", { ascending: false }).limit(12)
-      .then(({ data }: any) => {
-        const lista = (data ?? []) as Resumen[];
-        // Primero los de la misma industria, luego el resto.
-        lista.sort((a, b) => Number(b.industria === blog.industria) - Number(a.industria === blog.industria));
-        setRelacionados(lista.slice(0, 3));
-      });
+    let vigente = true;
+    void (async () => {
+      let lista = (await leerArticulo(blog.slug))?.otros;
+      if (!lista) {
+        const { data } = await (supabase.from("blogs" as any) as any)
+          .select("slug,h1,resumen_intro,industria,imagen_portada,imagen_alt")
+          .eq("publicado", true).neq("slug", blog.slug)
+          .order("fecha_publicacion", { ascending: false }).limit(12);
+        lista = (data ?? []) as Resumen[];
+      }
+      if (!vigente) return;
+      // Primero los de la misma industria, luego el resto.
+      const orden = [...lista].sort((a, b) => Number(b.industria === blog.industria) - Number(a.industria === blog.industria));
+      setRelacionados(orden.slice(0, 3));
+    })();
+    return () => { vigente = false; };
   }, [blog]);
 
   // Fichas con precio que responden a la busqueda del articulo
@@ -88,13 +110,21 @@ export default function BlogPostPage() {
   useEffect(() => {
     setProductos([]);
     const regla = slug ? PRODUCTOS_POR_ARTICULO[slug] : undefined;
-    if (!regla) return;
-    (supabase.from("products") as any)
-      .select("slug,name,price,sale_price,images,active")
-      .eq("active", true)
-      .or(regla.terminos.map((t) => `name.ilike.%${t}%`).join(","))
-      .limit(200)
-      .then(({ data }: any) => setProductos(productosParaArticulo(slug as string, (data ?? []) as ProductoArticulo[])));
+    if (!slug || !regla) return;
+    let vigente = true;
+    void (async () => {
+      let elegidos = (await leerArticulo(slug))?.productos;
+      if (!elegidos) {
+        const { data } = await (supabase.from("products") as any)
+          .select("slug,name,price,sale_price,images,active")
+          .eq("active", true)
+          .or(regla.terminos.map((t) => `name.ilike.%${t}%`).join(","))
+          .limit(200);
+        elegidos = productosParaArticulo(slug, (data ?? []) as ProductoArticulo[]);
+      }
+      if (vigente) setProductos(elegidos);
+    })();
+    return () => { vigente = false; };
   }, [slug]);
 
   const cuerpo = useMemo(() => {

@@ -8,6 +8,7 @@ import { products, formatCOP, categories } from "@/data/store-data";
 import { useNavigate } from "react-router-dom";
 import { Product } from "@/types/store";
 import { supabase } from "@/integrations/supabase/client";
+import { leerCopia } from "@/lib/copia";
 import { chatConIA } from "@/lib/ia";
 import DataConsentCheckbox from "@/components/DataConsentCheckbox";
 import { trackCotizacionEnviada, trackCotizarClick } from "@/lib/analytics";
@@ -274,12 +275,16 @@ export default function AIChatWidget() {
 
   // Load real product catalog from DB once (for AI context with real IDs)
   useEffect(() => {
-    supabase
-      .from("products")
-      .select("id, slug, name, brand, category, price, sale_price, stock")
-      .eq("active", true)
-      .limit(500)
-      .then(({ data }) => setDbCatalog((data as any) || []));
+    void (async () => {
+      const copia = await leerCopia<{ productos: CatalogItem[] }>("chat");
+      if (copia) { setDbCatalog(copia.productos); return; }
+      const { data } = await supabase
+        .from("products")
+        .select("id, slug, name, brand, category, price, sale_price, stock")
+        .eq("active", true)
+        .limit(500);
+      setDbCatalog((data as any) || []);
+    })();
   }, []);
 
   // Fetch product details for any [PRODUCT_SUGGESTIONS:...] markers in messages
@@ -294,11 +299,16 @@ export default function AIChatWidget() {
     }
     const missing = [...ids].filter((id) => !suggestionsCache[id]);
     if (missing.length === 0) return;
-    supabase
-      .from("products")
-      .select("id, slug, name, short_description, description, price, sale_price, sku, stock, images, category, brand, specs")
-      .in("id", missing)
-      .then(({ data }) => {
+    const buscar = async () => {
+      const copia = await leerCopia<{ productos: any[] }>("porid", { ids: missing.join(",") });
+      if (copia) return copia.productos;
+      const { data } = await supabase
+        .from("products")
+        .select("id, slug, name, short_description, description, price, sale_price, sku, stock, images, category, brand, specs")
+        .in("id", missing);
+      return data;
+    };
+    buscar().then((data) => {
         if (!data) return;
         const next: Record<string, Product> = {};
         for (const r of data as any[]) {

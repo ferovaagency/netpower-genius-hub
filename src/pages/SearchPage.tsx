@@ -2,7 +2,8 @@ import { useEffect, useState } from "react";
 import { useSearchParams, Link } from "react-router-dom";
 import { Helmet } from "react-helmet-async";
 import { Search } from "lucide-react";
-import { supabase } from "@/integrations/supabase/client";
+import { getSupabase } from "@/integrations/supabase/lazy";
+import { leerCopia } from "@/lib/copia";
 import ProductCard from "@/components/store/ProductCard";
 
 export default function SearchPage() {
@@ -17,16 +18,24 @@ export default function SearchPage() {
       setResults([]);
       return;
     }
+    let vigente = true;
     setLoading(true);
-    const term = `%${q}%`;
-    supabase
-      .from("products")
-      .select("*")
-      .eq("active", true)
-      .or(`name.ilike.${term},sku.ilike.${term},brand.ilike.${term},short_description.ilike.${term}`)
-      .limit(60)
-      .then(({ data }) => {
-        const mapped = (data || []).map((r: any) => ({
+    const buscar = async () => {
+      const copia = await leerCopia<{ productos: any[] }>("buscar", { q: q.trim() });
+      if (copia) return copia.productos;
+      const term = `%${q}%`;
+      const supabase = await getSupabase();
+      const { data } = await supabase
+        .from("products")
+        .select("*")
+        .eq("active", true)
+        .or(`name.ilike.${term},sku.ilike.${term},brand.ilike.${term},short_description.ilike.${term}`)
+        .limit(60);
+      return data || [];
+    };
+    buscar().then((filas) => {
+        if (!vigente) return;
+        const mapped = filas.map((r: any) => ({
           id: r.id, slug: r.slug, name: r.name, description: r.description ?? "",
           shortDesc: r.short_description ?? "", price: Number(r.price),
           salePrice: r.sale_price ? Number(r.sale_price) : null,
@@ -37,6 +46,7 @@ export default function SearchPage() {
         setResults(mapped);
         setLoading(false);
       });
+    return () => { vigente = false; };
   }, [q]);
 
   const submit = (e: React.FormEvent) => {

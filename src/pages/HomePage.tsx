@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { ArrowRight, BookOpen, ShieldCheck, Truck, Headphones, FileText, Star, CheckCircle, Zap, PlugZap, TrendingUp, Gift } from "lucide-react";
 import { categories, products } from "@/data/store-data";
 import { getSupabase } from "@/integrations/supabase/lazy";
+import { leerCopia } from "@/lib/copia";
 import { useChat } from "@/contexts/ChatContext";
 import ProductCard from "@/components/store/ProductCard";
 import { getParentCategory } from "@/lib/catalog";
@@ -100,6 +101,14 @@ function ProductCardSkeleton() {
   );
 }
 
+/** Todo lo que el inicio pide a la base, en una sola lectura de la copia. */
+const leerInicio = () => leerCopia<{
+  destacados: any[];
+  categorias: (string | null)[];
+  marcas: { id: string; slug: string; name: string; logo_url: string | null }[];
+  articulos: { slug: string; h1: string; resumen_intro: string | null; industria: string | null }[];
+}>("inicio");
+
 export default function HomePage() {
   const { openChat } = useChat();
   const [featuredProducts, setFeaturedProducts] = useState<any[]>([]);
@@ -124,27 +133,33 @@ export default function HomePage() {
 
   useEffect(() => {
     let cancelled = false;
-    void getSupabase().then((supabase) =>
-      supabase
+    void (async () => {
+      const copia = await leerInicio();
+      if (copia) { if (!cancelled) setHomeBrands(copia.marcas); return; }
+      const supabase = await getSupabase();
+      const { data } = await supabase
         .from("brands" as any)
         .select("id, slug, name, logo_url")
         .eq("show_in_home", true)
-        .order("display_order", { ascending: true })
-        .then(({ data }) => { if (!cancelled) setHomeBrands((data as any) || []); }),
-    );
+        .order("display_order", { ascending: true });
+      if (!cancelled) setHomeBrands((data as any) || []);
+    })();
     return () => { cancelled = true; };
   }, []);
 
   useEffect(() => {
     let cancelled = false;
-    void getSupabase().then((supabase) =>
-      (supabase.from("blogs" as any) as any)
+    void (async () => {
+      const copia = await leerInicio();
+      if (copia) { if (!cancelled) setHomePosts(copia.articulos); return; }
+      const supabase = await getSupabase();
+      const { data } = await (supabase.from("blogs" as any) as any)
         .select("slug, h1, resumen_intro, industria")
         .eq("publicado", true)
         .order("fecha_publicacion", { ascending: false })
-        .limit(3)
-        .then(({ data }: any) => { if (!cancelled) setHomePosts(data || []); }),
-    );
+        .limit(3);
+      if (!cancelled) setHomePosts(data || []);
+    })();
     return () => { cancelled = true; };
   }, []);
 
@@ -161,19 +176,24 @@ export default function HomePage() {
     // Destacados primero y livianos: solo 8 fichas con las columnas que usa
     // la tarjeta. Antes se descargaba el catálogo completo con todas sus
     // descripciones antes de pintar un solo producto.
-    const loadFeatured = async () => {
+    const leerDestacados = async (): Promise<any[] | null> => {
+      const copia = await leerInicio();
+      if (copia) return copia.destacados;
       const supabase = await getSupabase();
-      if (cancelled) return;
-      const { data, error } = await supabase
+      const { data } = await supabase
         .from("products")
         .select("id, slug, name, short_description, price, sale_price, sku, stock, images, category, brand, featured")
         .eq("active", true)
         .order("featured", { ascending: false, nullsFirst: false })
         .order("created_at", { ascending: false })
         .limit(40);
+      return data;
+    };
 
+    const loadFeatured = async () => {
+      const data = await leerDestacados();
       if (cancelled) return;
-      if (error || !data) {
+      if (!data) {
         setCargandoDestacados(false);
         return;
       }
@@ -199,18 +219,24 @@ export default function HomePage() {
     };
 
     // Conteo por categoría: solo la columna `category`.
-    const loadCounts = async () => {
+    const leerCategorias = async (): Promise<(string | null)[] | null> => {
+      const copia = await leerInicio();
+      if (copia) return copia.categorias;
       const supabase = await getSupabase();
-      if (cancelled) return;
-      const { data, error } = await supabase.from("products").select("category").eq("active", true);
-      if (error || !data || cancelled) return;
+      const { data } = await supabase.from("products").select("category").eq("active", true);
+      return data ? data.map((p: any) => p.category) : null;
+    };
+
+    const loadCounts = async () => {
+      const crudas = await leerCategorias();
+      if (!crudas || cancelled) return;
 
       const nextCounts = Object.fromEntries(categories.map((category) => [category.name, 0])) as Record<string, number>;
       const categoryById = Object.fromEntries(categories.map((c) => [c.id, c.name]));
       const categoryBySlug = Object.fromEntries(categories.map((c) => [c.slug, c.name]));
 
-      data.forEach((product: any) => {
-        const raw = product.category ?? "";
+      crudas.forEach((categoria) => {
+        const raw = categoria ?? "";
         const mapped = categoryById[raw] ?? categoryBySlug[raw] ?? null;
         const normalizedCategory = mapped ?? getParentCategory(raw);
         nextCounts[normalizedCategory] = (nextCounts[normalizedCategory] ?? 0) + 1;

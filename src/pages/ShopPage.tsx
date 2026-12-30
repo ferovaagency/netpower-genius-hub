@@ -4,7 +4,7 @@ import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom"
 import { ChevronDown, MessageCircle, Search, SlidersHorizontal, X } from "lucide-react";
 import ProductCard from "@/components/store/ProductCard";
 import { brands, categories } from "@/data/store-data";
-import { fetchAllProducts, puntajeVitrina } from "@/hooks/useProducts";
+import { leerTienda, puntajeVitrina } from "@/hooks/useProducts";
 import { CATEGORIAS_SEO } from "@/data/categorias-seo";
 import { buscarSubcategoria, coincideSubcategoria, rutaSubcategoria, subcategoriasDe } from "@/lib/subcategorias";
 import { useChat } from "@/contexts/ChatContext";
@@ -76,7 +76,7 @@ export default function ShopPage() {
     let cancelled = false;
     setLoadingProducts(true);
     setLoadError(false);
-    fetchAllProducts()
+    leerTienda()
       .then((data) => {
         if (!cancelled) setAllProducts((data || []).filter((product) => product.active));
       })

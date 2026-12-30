@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { Helmet } from "react-helmet-async";
 import { supabase } from "@/integrations/supabase/client";
+import { leerCopia } from "@/lib/copia";
 
 interface Blog {
   id: number; slug: string; h1: string; resumen_intro: string;
@@ -16,10 +17,15 @@ export default function BlogPage() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    (supabase.from("blogs" as any) as any)
-      .select("*").eq("publicado", true)
-      .order("fecha_publicacion", { ascending: false })
-      .then(({ data }: any) => { setBlogs((data as Blog[]) || []); setLoading(false); });
+    void (async () => {
+      const copia = await leerCopia<{ articulos: Blog[] }>("blog");
+      if (copia) { setBlogs(copia.articulos); setLoading(false); return; }
+      const { data } = await (supabase.from("blogs" as any) as any)
+        .select("*").eq("publicado", true)
+        .order("fecha_publicacion", { ascending: false });
+      setBlogs((data as Blog[]) || []);
+      setLoading(false);
+    })();
   }, []);
 
   return (

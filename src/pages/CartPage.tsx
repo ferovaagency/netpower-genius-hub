@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { Link } from "react-router-dom";
 import { Helmet } from "react-helmet-async";
 import { Trash2, Minus, Plus, ShoppingCart, ArrowRight } from "lucide-react";
@@ -5,7 +6,10 @@ import { useCart } from "@/contexts/CartContext";
 import { formatCOP, categories } from "@/data/store-data";
 
 export default function CartPage() {
-  const { items, removeItem, updateQuantity, totalPrice, clearCart } = useCart();
+  const { items, removeItem, updateQuantity, totalPrice, confirmarCarrito } = useCart();
+
+  // Precio y existencias de la base al abrir. Si no responde, se confirma al pagar.
+  useEffect(() => { confirmarCarrito().catch((e) => console.error("Confirmar carrito:", e)); }, [confirmarCarrito]);
 
   const subtotal = totalPrice;
   const total = subtotal;

@@ -7,8 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
-import { useVisibleInterval } from "@/hooks/useVisibleInterval";
-import { CheckCircle, XCircle, Search, Loader2, Eye, Trash2, Package, Users, ShoppingBag, Bell, Pencil, FileText, Mail, Phone, MessageCircle, Download, LayoutDashboard, Sparkles, Newspaper, Tags, Store, LogOut, Menu, X } from "lucide-react";
+import { CheckCircle, XCircle, Search, Loader2, Eye, Trash2, Package, Users, ShoppingBag, Bell, Pencil, FileText, Mail, Phone, MessageCircle, Download, LayoutDashboard, Sparkles, Newspaper, Tags, Store, LogOut, Menu, X, RefreshCw } from "lucide-react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { descargarCatalogo } from "@/lib/exportProducts";
 import { ESTADOS_PEDIDO, METODOS_PAGO, POR_ATENDER } from "@/lib/estado-pedido";
@@ -95,7 +94,7 @@ export default function AdminPage() {
   const [suggested, setSuggested] = useState<any[]>([]);
 
   // La limpieza de solicitudes ya respondidas (más de 24 h) corre una sola vez
-  // por carga del admin: dentro del sondeo era una escritura cada 8 s.
+  // por carga del admin, no con cada "Actualizar".
   const limpiezaHecha = useRef(false);
 
   const fetchRequests = useCallback(async () => {
@@ -109,8 +108,6 @@ export default function AdminPage() {
     setPendingCount((data || []).filter((r: any) => r.status === "pending").length);
     setLoadingReqs(false);
   }, []);
-
-  useVisibleInterval(fetchRequests, 8000);
 
   const handleAvailable = async (id: string) => {
     await supabase.from("availability_requests").update({ status: "available", updated_at: new Date().toISOString() }).eq("id", id);
@@ -399,8 +396,6 @@ export default function AdminPage() {
     setLoadingOrders(false);
   }, []);
 
-  // Se cargaba una sola vez: con el admin abierto no aparecian los nuevos.
-  useVisibleInterval(fetchOrders, 30000);
   const pedidosPorAtender = orders.filter(o => POR_ATENDER.has(o.status)).length;
 
   const verComprobante = async (ruta: string) => {
@@ -463,8 +458,6 @@ export default function AdminPage() {
     setNewQuotesCount((data || []).filter((q: any) => q.status === "new").length);
     setLoadingQuotes(false);
   }, []);
-
-  useVisibleInterval(fetchQuotes, 15000);
 
   const updateQuoteStatus = async (id: string, status: string) => {
     await supabase.from("quote_requests").update({ status }).eq("id", id);
@@ -555,8 +548,6 @@ export default function AdminPage() {
     setWaClicks(data || []);
     setLoadingWa(false);
   }, []);
-
-  useVisibleInterval(fetchWaClicks, 30000);
 
   // Ventas que no llegaron a Google Analytics a la primera: se reintentan aqui.
   useEffect(() => { (supabase as any).rpc("ventas_ga4_reintentar").then(() => {}); }, []);
@@ -681,7 +672,29 @@ export default function AdminPage() {
     setLoadingConvs(false);
   }, []);
 
-  useVisibleInterval(fetchConvs, 20000);
+  // ── ACTUALIZAR ────────────────────────────────────────────────
+  // Todo carga al abrir el panel y con el boton "Actualizar". Antes se
+  // consultaba solo cada 8 a 30 segundos y la base nunca descansaba.
+  const [actualizando, setActualizando] = useState(true);
+  const [actualizado, setActualizado] = useState<Date | null>(null);
+  const [vuelta, setVuelta] = useState(0);
+
+  const cargarTodo = useCallback(async () => {
+    setActualizando(true);
+    try {
+      await Promise.all([fetchRequests(), fetchOrders(), fetchQuotes(), fetchWaClicks(), fetchConvs()]);
+      setActualizado(new Date());
+    } finally {
+      setActualizando(false);
+    }
+  }, [fetchRequests, fetchOrders, fetchQuotes, fetchWaClicks, fetchConvs]);
+
+  useEffect(() => { void cargarTodo(); }, [cargarTodo]);
+
+  const actualizar = () => {
+    setVuelta((v) => v + 1); // el Resumen hace su propia consulta
+    void cargarTodo();
+  };
 
   const deleteConv = async (id: string) => {
     if (!window.confirm("¿Eliminar esta conversación?")) return;
@@ -765,6 +778,15 @@ export default function AdminPage() {
               <Menu className="h-5 w-5" />
             </button>
             <h1 className="min-w-0 flex-1 truncate text-xl">{TITULOS[seccion]}</h1>
+            {actualizado && (
+              <span className="hidden text-sm text-muted-foreground sm:inline" aria-live="polite">
+                Actualizado {actualizado.toLocaleTimeString("es-CO", { hour: "numeric", minute: "2-digit" })}
+              </span>
+            )}
+            <Button variant="outline" className="rounded-full" onClick={actualizar} disabled={actualizando}
+              title="Trae pedidos, cotizaciones y mensajes nuevos">
+              <RefreshCw className={`mr-1 h-4 w-4 ${actualizando ? "animate-spin" : ""}`} aria-hidden="true" /> Actualizar
+            </Button>
             <Button variant="outline" className="rounded-full" asChild>
               <Link to="/"><Store className="mr-1 h-4 w-4" /> Ver tienda</Link>
             </Button>
@@ -773,7 +795,7 @@ export default function AdminPage() {
         <section className="pt-6">
         <Tabs value={seccion} onValueChange={(v) => esSeccion(v) && irA(v)} className={seccion === "resumen" ? "" : "admin-panel"}>
           <TabsContent value="resumen" className="mt-0">
-            <AdminResumen onOpen={irA} />
+            <AdminResumen key={vuelta} onOpen={irA} />
           </TabsContent>
 
 
