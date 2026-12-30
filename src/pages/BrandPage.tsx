@@ -4,7 +4,7 @@ import { Link, useParams } from "react-router-dom";
 import { MessageCircle } from "lucide-react";
 import ProductCard from "@/components/store/ProductCard";
 import { brands } from "@/data/store-data";
-import { fetchAllProducts, puntajeVitrina } from "@/hooks/useProducts";
+import { leerTienda, puntajeVitrina } from "@/hooks/useProducts";
 import type { Product } from "@/types/store";
 import NotFound from "./NotFound";
 import { tituloPagina } from "@/lib/seo";
@@ -75,7 +75,7 @@ export default function BrandPage() {
 
   useEffect(() => {
     let vigente = true;
-    fetchAllProducts()
+    leerTienda()
       .then((todos) => {
         if (vigente) setProductos(todos);
       })

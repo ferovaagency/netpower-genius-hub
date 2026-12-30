@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback } from "react";
 import { supabase } from "@/lib/supabase";
+import { leerCopia } from "@/lib/copia";
 import type { Product } from "@/types/store";
 
 // Convierte snake_case de Supabase → camelCase del tipo Product
@@ -153,6 +154,19 @@ export async function fetchAllProducts(): Promise<Product[]> {
   return (data ?? []).map(mapRow);
 }
 
+/** Catalogo para las paginas publicas: sale de la copia que se renueva cada hora.
+ *  El panel usa fetchAllProducts, que siempre pregunta a la base. */
+export async function leerTienda(): Promise<Product[]> {
+  const copia = await leerCopia<{ productos: any[] }>("tienda");
+  return copia ? copia.productos.map(mapRow) : fetchAllProducts();
+}
+
+/** Ficha publica. Si la copia no la trae (recien publicada u oculta), se busca en la base. */
+export async function leerFicha(slug: string): Promise<Product | null> {
+  const copia = await leerCopia<{ producto: any | null }>("producto", { slug });
+  return copia?.producto ? mapRow(copia.producto) : fetchProductBySlug(slug);
+}
+
 /**
  * Relacionados de la misma categoria. Existe para NO usar fetchAllProducts en la
  * ficha: esa trae las ~750 filas completas (descripcion y specs incluidas) solo
@@ -176,22 +190,27 @@ export async function fetchRelatedProducts(
   // Se trae una muestra mas grande y se elige aqui: primero las fichas con foto
   // y precio, y entre ellas las de precio parecido (una UPS de 10 kVA no es
   // "relacionada" de una de 650 VA aunque compartan categoria).
-  const { data, error } = await supabase
-    .from("products")
-    .select("*")
-    .eq("category", categoryId)
-    .eq("active", true)
-    .neq("id", excludeId)
-    .order("created_at", { ascending: false })
-    .limit(Math.max(limit * 10, 40));
+  const copia = await leerCopia<{ productos: any[] }>("relacionados", { categoria: categoryId, excluir: excludeId });
+  let filas = copia?.productos;
+  if (!filas) {
+    const { data, error } = await supabase
+      .from("products")
+      .select("*")
+      .eq("category", categoryId)
+      .eq("active", true)
+      .neq("id", excludeId)
+      .order("created_at", { ascending: false })
+      .limit(Math.max(limit * 10, 40));
 
-  if (error) throw new Error(error.message);
+    if (error) throw new Error(error.message);
+    filas = data ?? [];
+  }
   const distancia = (p: Product) => {
     const precio = p.salePrice ?? p.price;
     if (!precioReferencia || !precio) return Number.MAX_SAFE_INTEGER;
     return Math.abs(Math.log(precio / precioReferencia));
   };
-  return (data ?? [])
+  return filas
     .map(mapRow)
     .sort((a, b) => puntajeVitrina(b) - puntajeVitrina(a) || distancia(a) - distancia(b))
     .slice(0, limit);

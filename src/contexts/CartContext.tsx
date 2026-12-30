@@ -3,6 +3,8 @@ import { CartItem, Product } from "@/types/store";
 import { toast } from "sonner";
 import { findProductById } from "@/data/store-data";
 import { aItemGa4, trackAgregarAlCarrito } from "@/lib/analytics";
+import { getSupabase } from "@/integrations/supabase/lazy";
+import { revisarCarrito, type FilaViva } from "@/lib/carrito-vivo";
 
 interface CartContextType {
   items: CartItem[];
@@ -10,21 +12,26 @@ interface CartContextType {
   removeItem: (productId: string) => void;
   updateQuantity: (productId: string, quantity: number) => void;
   clearCart: () => void;
+  /** Confirma precio y existencias contra la base, corrige el carrito y avisa.
+   *  Devuelve cuantos cambios hizo. Falla si la base no responde. */
+  confirmarCarrito: () => Promise<number>;
   totalItems: number;
   totalPrice: number;
 }
 
 const CartContext = createContext<CartContextType | undefined>(undefined);
 
+const carritoGuardado = (): CartItem[] => {
+  try {
+    const saved = localStorage.getItem("netpower-cart");
+    return saved ? JSON.parse(saved) : [];
+  } catch {
+    return [];
+  }
+};
+
 export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [items, setItems] = useState<CartItem[]>(() => {
-    try {
-      const saved = localStorage.getItem("netpower-cart");
-      return saved ? JSON.parse(saved) : [];
-    } catch {
-      return [];
-    }
-  });
+  const [items, setItems] = useState<CartItem[]>(carritoGuardado);
 
   const persist = useCallback((newItems: CartItem[]) => {
     setItems(newItems);
@@ -126,11 +133,33 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const clearCart = useCallback(() => persist([]), [persist]);
 
+  // La tienda muestra una copia del catalogo de hasta una hora: el precio y las
+  // existencias que valen son los de la base, y se confirman aqui.
+  const confirmarCarrito = useCallback(async () => {
+    const ids = carritoGuardado().map((i) => i.product.id);
+    if (ids.length === 0) return 0;
+    const supabase = await getSupabase();
+    const { data, error } = await supabase
+      .from("products")
+      .select("id, price, sale_price, stock, active")
+      .in("id", ids);
+    if (error) throw new Error(error.message);
+    // Se vuelve a leer: pudo cambiar mientras respondia la base.
+    const ahora = carritoGuardado();
+    const { items: revisados, avisos } = revisarCarrito(
+      ahora.filter((i) => ids.includes(i.product.id)),
+      (data ?? []) as FilaViva[],
+    );
+    persist([...revisados, ...ahora.filter((i) => !ids.includes(i.product.id))]);
+    avisos.forEach((aviso) => toast.warning(aviso, { duration: 8000 }));
+    return avisos.length;
+  }, [persist]);
+
   const totalItems = items.reduce((sum, item) => sum + item.quantity, 0);
   const totalPrice = items.reduce((sum, item) => sum + (item.product.salePrice || item.product.price) * item.quantity, 0);
 
   return (
-    <CartContext.Provider value={{ items, addItem, removeItem, updateQuantity, clearCart, totalItems, totalPrice }}>
+    <CartContext.Provider value={{ items, addItem, removeItem, updateQuantity, clearCart, confirmarCarrito, totalItems, totalPrice }}>
       {children}
     </CartContext.Provider>
   );

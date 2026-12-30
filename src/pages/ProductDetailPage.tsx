@@ -3,7 +3,7 @@ import { Helmet } from "react-helmet-async";
 import { useState, useEffect } from "react";
 import { ShoppingCart, Minus, Plus, MessageCircle, FileText, Truck, ShieldCheck, Phone, Wrench, Globe, Loader2 } from "lucide-react";
 import { products as staticProducts, categories, brands, formatCOP, getDiscountPercentage } from "@/data/store-data";
-import { fetchProductBySlug, fetchRelatedProducts } from "@/hooks/useProducts";
+import { fetchRelatedProducts, leerFicha } from "@/hooks/useProducts";
 import { useCart } from "@/contexts/CartContext";
 import { useChat } from "@/contexts/ChatContext";
 import type { Product } from "@/types/store";
@@ -36,8 +36,8 @@ export default function ProductDetailPage() {
       setLoading(true);
       setQty(1);
 
-      // 1. Try Supabase
-      let found = await fetchProductBySlug(slug).catch(() => null);
+      // 1. Copia del catálogo; si no la trae, la base
+      let found = await leerFicha(slug).catch(() => null);
 
       // 2. Fallback to static data
       if (!found) {

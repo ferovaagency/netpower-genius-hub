@@ -5,6 +5,7 @@ import { useCart } from "@/contexts/CartContext";
 import { useChat } from "@/contexts/ChatContext";
 
 import { getSupabase } from "@/integrations/supabase/lazy";
+import { leerCopia } from "@/lib/copia";
 // Sin framer-motion (21 dic 2026): las aperturas usan animaciones CSS de
 // tailwindcss-animate para sacar esa libreria del bundle principal.
 
@@ -123,15 +124,20 @@ export default function Header() {
     }
     const timer = setTimeout(async () => {
       setSearching(true);
-      const term = `%${query}%`;
-      const supabase = await getSupabase();
-      const { data } = await supabase
-        .from("products")
-        .select("id, slug, name, price, sale_price, images, sku, brand, short_description")
-        .eq("active", true)
-        .or(`name.ilike.${term},sku.ilike.${term},brand.ilike.${term},short_description.ilike.${term}`)
-        .limit(6);
-      setResults(data || []);
+      const copia = await leerCopia<{ productos: any[] }>("buscar", { q: query.trim(), max: "6" });
+      let encontrados = copia?.productos;
+      if (!encontrados) {
+        const term = `%${query}%`;
+        const supabase = await getSupabase();
+        const { data } = await supabase
+          .from("products")
+          .select("id, slug, name, price, sale_price, images, sku, brand, short_description")
+          .eq("active", true)
+          .or(`name.ilike.${term},sku.ilike.${term},brand.ilike.${term},short_description.ilike.${term}`)
+          .limit(6);
+        encontrados = data || [];
+      }
+      setResults(encontrados);
       setShowResults(true);
       setSearching(false);
     }, 300);

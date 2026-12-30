@@ -65,13 +65,16 @@ function revisarComprobante(f: File): string | null {
 }
 
 export default function CheckoutPage() {
-  const { items, totalPrice, clearCart } = useCart();
+  const { items, totalPrice, clearCart, confirmarCarrito } = useCart();
   const navigate = useNavigate();
   const [loading, setLoading] = useState(false);
   const [paymentMethod, setPaymentMethod] = useState<"" | "wompi" | "bancolombia" | "nequi" | "daviplata" | "breb">("");
   const [receipt, setReceipt] = useState<File | null>(null);
   const [receiptError, setReceiptError] = useState<string | null>(null);
   const [consent, setConsent] = useState(false);
+
+  // Precio y existencias de la base al abrir; se repite al enviar el pedido.
+  useEffect(() => { confirmarCarrito().catch((e) => console.error("Confirmar carrito:", e)); }, [confirmarCarrito]);
 
   // begin_checkout una vez por visita al checkout, con lo que hay en el carrito.
   const checkoutEmitido = useRef(false);
@@ -176,6 +179,12 @@ export default function CheckoutPage() {
     setLoading(true);
 
     try {
+      // Si algo cambio desde que abrio la pagina, ve el total nuevo antes de pagar.
+      if ((await confirmarCarrito()) > 0) {
+        toast.error("Tu carrito cambió. Revisa el total y vuelve a enviar el pedido.");
+        return;
+      }
+
       const orderRef = `ORD-${Date.now()}`;
       const visitaAnotada = anotarVisitaDelPedido(orderRef);
 
