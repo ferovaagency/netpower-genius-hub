@@ -53,24 +53,9 @@ type EventMap = {
   /** Intencion de cotizar: abrir a Neti en modo cotizacion o ir a /cotizacion
    *  o /contacto. El lead completo sigue siendo `generate_lead`. */
   cotizar_click: ContactoParams;
-  /** Nombre estandar de GA4: la propiedad ya lo trae marcado como evento clave
-   *  y alimenta los informes de Monetizacion con transaction_id + value +
-   *  currency. Los informes por producto necesitan ademas un arreglo `items[]`
-   *  que hoy no se envia, e `item_count` no es parametro estandar. */
   view_item: { currency: Currency; value?: number; items: Ga4Item[] };
   add_to_cart: { currency: Currency; value?: number; items: Ga4Item[] };
   begin_checkout: { currency: Currency; value?: number; items: Ga4Item[] };
-  purchase: {
-    transaction_id: string;
-    /** Opcional a proposito: en el retorno de Wompi desde otro dispositivo no
-     *  hay forma de saber el monto sin exponerlo en la respuesta publica de la
-     *  funcion de verificacion. Mejor una compra sin valor que ninguna. */
-    value?: number;
-    currency: Currency;
-    payment_method: string;
-    item_count?: number;
-    items?: Ga4Item[];
-  };
 };
 
 type ContactoParams = { origen: string; page_path: string; pagina_entrada?: string };
@@ -88,7 +73,6 @@ const PARAM_ALLOWLIST: Record<AnalyticsEventName, readonly string[]> = {
   view_item: ["currency", "value", "items"],
   add_to_cart: ["currency", "value", "items"],
   begin_checkout: ["currency", "value", "items"],
-  purchase: ["transaction_id", "value", "currency", "payment_method", "item_count", "items"],
 };
 
 // Un valor que huela a dato personal se descarta, aunque su clave este permitida.
@@ -235,28 +219,13 @@ function send(name: AnalyticsEventName, raw: Record<string, unknown>): void {
   }
 }
 
-const sentInSession = new Set<string>();
-
-/** Una vez por navegador (sobrevive recargas y boton atras). */
-function oncePersisted(key: string, fn: () => void): void {
-  const storageKey = `npit_analytics_once:${key}`;
-  try {
-    if (typeof window === "undefined") return;
-    if (window.localStorage.getItem(storageKey)) return;
-    window.localStorage.setItem(storageKey, String(Date.now()));
-  } catch {
-    if (sentInSession.has(storageKey)) return;
-    sentInSession.add(storageKey);
-  }
-  fn();
-}
-
 export function trackPageView(p: Params<"page_view">): void {
   send("page_view", p);
 }
 
 // ─── Ecommerce de GA4 ────────────────────────────────────────────────────────
 // Embudo estandar: view_item -> add_to_cart -> begin_checkout -> purchase.
+// `purchase` lo manda el servidor, no el navegador (src/lib/medicion-pedido.ts).
 // Producto sin precio ("a cotizar"): el evento sale igual, sin value.
 
 export function trackVerProducto(items: Ga4Item[]): void {
@@ -288,9 +257,8 @@ export function trackInicioCheckout(items: Ga4Item[]): void {
 // e importarlo a Ads. En ese caso estas variables se quedan vacias y esta
 // funcion no hace nada.
 //
-// CUIDADO con el doble conteo: si algun dia se importa `purchase` de GA4 a Ads
-// y ademas queda puesta VITE_ADS_CONV_COMPRA, la misma venta se cuenta dos
-// veces. Hoy esa variable no esta definida, asi que no hay conflicto.
+// La compra no pasa por aqui: la manda el servidor a GA4 cuando el pago queda
+// confirmado (servicios/wompi-estado/api/ga4-venta.js) y Ads la importa de GA4.
 
 const env = (import.meta as unknown as { env?: Record<string, string> }).env ?? {};
 
@@ -298,7 +266,6 @@ const ADS_CONVERSIONES = {
   cotizacion: env.VITE_ADS_CONV_COTIZACION ?? "",
   whatsapp: env.VITE_ADS_CONV_WHATSAPP ?? "",
   llamada: env.VITE_ADS_CONV_LLAMADA ?? "",
-  compra: env.VITE_ADS_CONV_COMPRA ?? "",
 } as const;
 
 function enviarConversionAds(
@@ -378,75 +345,3 @@ export function trackCorreoClick(p: ClicContacto): void {
 export function trackCotizarClick(p: ClicContacto): void {
   send("cotizar_click", conContexto(p));
 }
-
-/** Idempotente por transaction_id: recargar la confirmacion no duplica la compra. */
-export function trackCompraCompletada(p: Params<"purchase">): void {
-  if (!p.transaction_id) return;
-  oncePersisted(`purchase:${p.transaction_id}`, () => {
-    send("purchase", p);
-    enviarConversionAds("compra", {
-      value: p.value,
-      currency: p.currency,
-      transaction_id: p.transaction_id,
-    });
-  });
-}
-
-// ─── Compra pendiente de confirmar (pasarela externa) ────────────────────────
-//
-// Wompi se lleva al comprador fuera del sitio. Al volver a /resultado-pago ya
-// no existe el carrito ni el total: quedan la referencia y el id de la
-// transaccion. Aqui se guarda lo minimo para poder emitir `purchase`
-// con su valor cuando la verificacion diga APPROVED.
-//
-// No se guarda ningun dato personal: solo referencia, monto, moneda, metodo y
-// numero de lineas.
-
-const COMPRA_PENDIENTE_KEY = "npit_compra_pendiente_v1";
-
-export type CompraPendiente = {
-  reference: string;
-  value: number;
-  currency: Currency;
-  payment_method: string;
-  item_count: number;
-  /** Opcional: las compras pendientes guardadas antes de este cambio no lo traen. */
-  items?: Ga4Item[];
-  guardada_en: number;
-};
-
-/** Vale 24 horas: pasado ese plazo el dato es basura y se descarta. */
-const COMPRA_PENDIENTE_TTL_MS = 24 * 60 * 60 * 1000;
-
-export function guardarCompraPendiente(c: Omit<CompraPendiente, "guardada_en">): void {
-  try {
-    if (typeof window === "undefined") return;
-    const payload: CompraPendiente = { ...c, guardada_en: Date.now() };
-    window.localStorage.setItem(COMPRA_PENDIENTE_KEY, JSON.stringify(payload));
-  } catch {
-    /* almacenamiento bloqueado: se emitira la compra sin valor */
-  }
-}
-
-export function leerCompraPendiente(reference: string): CompraPendiente | null {
-  try {
-    if (typeof window === "undefined") return null;
-    const crudo = window.localStorage.getItem(COMPRA_PENDIENTE_KEY);
-    if (!crudo) return null;
-    const c = JSON.parse(crudo) as CompraPendiente;
-    if (c.reference !== reference) return null;
-    if (Date.now() - c.guardada_en > COMPRA_PENDIENTE_TTL_MS) return null;
-    return c;
-  } catch {
-    return null;
-  }
-}
-
-export function limpiarCompraPendiente(): void {
-  try {
-    if (typeof window !== "undefined") window.localStorage.removeItem(COMPRA_PENDIENTE_KEY);
-  } catch {
-    /* nada que limpiar */
-  }
-}
-

@@ -558,6 +558,9 @@ export default function AdminPage() {
 
   useVisibleInterval(fetchWaClicks, 30000);
 
+  // Ventas que no llegaron a Google Analytics a la primera: se reintentan aqui.
+  useEffect(() => { (supabase as any).rpc("ventas_ga4_reintentar").then(() => {}); }, []);
+
   const marcarEscribio = async (id: string, valor: boolean | null) => {
     const { error } = await (supabase as any)
       .from("whatsapp_clicks")

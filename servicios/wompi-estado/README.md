@@ -17,6 +17,12 @@ Proyecto pequeño de Vercel con lo que la web necesita y no puede guardar: la ll
 - Lo llama la base con un código de un solo uso y él envía el correo del pedido. No acepta direcciones ni textos. `GET /api/correo` dice si la clave está puesta.
 - Los textos están en `lib/texto-correo.js`. Las reglas (a quién, cuándo, topes) y el interruptor de encendido, en `supabase/migrations/20261229190000_correos_al_cliente.sql`.
 
+## Ventas a Google Analytics: `api/ga4-venta`
+
+- **Variable**: `GA4_API_SECRET`, el secreto de Measurement Protocol del flujo web de GA4 (Administrar > Flujos de datos > netpowerit.co > Secretos de API).
+- Lo llama la base con un código de un solo uso cuando un pedido queda pagado o cuando se marca una venta de WhatsApp con su valor. No manda datos de la persona. `GET /api/ga4-venta` dice si el secreto está puesto.
+- Las reglas están en `supabase/migrations/20261230170000_ventas_a_ga4.sql`.
+
 ## IA: `api/ia`
 
 - **Variable**: `ANTHROPIC_API_KEY`, la llave de la API de Claude. Va solo en Vercel, nunca en este repositorio. Conviene que sea de un *workspace* propio de Netpower en Claude Console, con un límite de gasto mensual: el chat es público.

@@ -3,11 +3,6 @@ import { useSearchParams, Link } from "react-router-dom";
 import { Helmet } from "react-helmet-async";
 import { CheckCircle2, AlertCircle, Loader2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
-import {
-  trackCompraCompletada,
-  leerCompraPendiente,
-  limpiarCompraPendiente,
-} from "@/lib/analytics";
 
 type Status = "loading" | "success" | "pending" | "confirming" | "error";
 
@@ -46,25 +41,6 @@ export default function PaymentResult() {
     wompiTxId ? "loading" : (explicitStatus === "pending" ? "pending" : "loading")
   );
 
-  // Emite la compra cuando —y solo cuando— el pago quedo confirmado.
-  // Es idempotente por referencia dentro de trackCompraCompletada, asi que
-  // recargar esta pagina o volver con el boton atras no duplica el ingreso.
-  const emitirCompra = (referencia: string) => {
-    if (!referencia || referencia === "—") return;
-    const pendiente = leerCompraPendiente(referencia);
-    trackCompraCompletada({
-      transaction_id: referencia,
-      // Si el comprador volvio desde otro dispositivo o borro el
-      // almacenamiento, se emite sin valor antes que no emitir nada.
-      value: pendiente?.value,
-      currency: "COP",
-      payment_method: pendiente?.payment_method ?? "wompi",
-      item_count: pendiente?.item_count,
-      items: pendiente?.items,
-    });
-    limpiarCompraPendiente();
-  };
-
   useEffect(() => {
     let cancelled = false;
 
@@ -83,7 +59,7 @@ export default function PaymentResult() {
           const { data: filas } = await supabase.rpc("get_order_status_by_reference", { _reference: orderId });
           if (cancelled) return;
           const actual = Array.isArray(filas) && filas.length ? (filas[0] as { status: string }).status : "";
-          if (["completed", "paid", "shipped", "delivered"].includes(actual)) { void pedirAcuse(orderId); emitirCompra(orderId); setStatus("success"); return; }
+          if (["completed", "paid", "shipped", "delivered"].includes(actual)) { void pedirAcuse(orderId); setStatus("success"); return; }
 
           const { data } = await supabase.functions.invoke("verify-wompi-transaction", {
             body: { transactionId: wompiTxId, reference: orderId },
@@ -94,7 +70,7 @@ export default function PaymentResult() {
           if (cancelled) return;
           if (!RECHAZADO.has(resultado)) void pedirAcuse(orderId);
 
-          if (resultado === "APPROVED") { emitirCompra(orderId); setStatus("success"); }
+          if (resultado === "APPROVED") setStatus("success");
           else if (RECHAZADO.has(resultado)) setStatus("error");
           // No saber no es un rechazo: decirle "no se confirmo, reintenta" a
           // alguien que ya pago lo lleva a pagar dos veces.
@@ -111,7 +87,7 @@ export default function PaymentResult() {
         const { data } = await supabase.rpc("get_order_status_by_reference", { _reference: orderId });
         const row = Array.isArray(data) && data.length ? data[0] as { status: string } : null;
         if (cancelled) return;
-        if (row?.status === "completed") { emitirCompra(orderId); setStatus("success"); }
+        if (row?.status === "completed") setStatus("success");
         else if (row?.status === "pending_verification" || row?.status === "pending") setStatus("pending");
         else setStatus("error");
       } else {
